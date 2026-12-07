@@ -45,7 +45,7 @@ class GeminiClientTests(unittest.TestCase):
         call = post.call_args
         self.assertNotIn('private-key', call.args[0])
         self.assertEqual(call.kwargs['headers']['x-goog-api-key'], 'private-key')
-        self.assertEqual(call.kwargs['timeout'], (5, 18))
+        self.assertEqual(call.kwargs['timeout'], (3, 8))
         self.assertEqual(call.kwargs['json']['systemInstruction']['parts'][0]['text'], '제일콩 말투')
         self.assertEqual(call.kwargs['json']['contents'][0]['parts'][0]['text'], '인사해줘')
 
@@ -72,6 +72,23 @@ class GeminiClientTests(unittest.TestCase):
                     self.client.generate_content('안녕')
                 self.assertEqual(caught.exception.code, code)
                 self.assertNotIn('private-key', str(caught.exception))
+
+    def test_service_outage_uses_another_model_and_remembers_cooldown(self):
+        success = self.response({'candidates': [{'content': {'parts': [{'text': '반가워요!'}]}}]})
+        outage = self.response({'error': {'message': 'private-key'}}, 503)
+        with patch('gemini_chat.requests.post', side_effect=[outage, success, success]) as post:
+            self.assertEqual(self.client.generate_content('안녕').text, '반가워요!')
+            self.assertIn('gemini-3.1-flash-lite', post.call_args_list[0].args[0])
+            self.assertIn('gemini-3.5-flash-lite', post.call_args_list[1].args[0])
+            self.client.generate_content('또 안녕')
+            self.assertIn('gemini-3.5-flash-lite', post.call_args_list[2].args[0])
+
+    def test_quota_and_auth_failures_are_not_retried(self):
+        for status in (403, 429):
+            with self.subTest(status=status), patch('gemini_chat.requests.post', return_value=self.response({'error': {}}, status)) as post:
+                with self.assertRaises(GeminiError):
+                    self.client.generate_content('안녕')
+                self.assertEqual(post.call_count, 1)
 
     def test_timeout_and_blocked_or_empty_output(self):
         with patch('gemini_chat.requests.post', side_effect=requests.Timeout('private-key')):

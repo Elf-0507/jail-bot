@@ -31,11 +31,20 @@ OCR의 날짜·숫자·고유명사는 오인식할 수 있으므로 중요한 �
 
 ## Render
 
-- 기존 `GOOGLE_API_KEY` 환경 변수를 사용합니다.
+- 기존 `GOOGLE_API_KEY` 환경 변수를 사용합니다. `GEMINI_API_KEY`도 지원하며 두 값이 모두 있으면 `GOOGLE_API_KEY`가 우선합니다.
 - Build Command: `pip install -r requirements.txt`
 - Start Command: `gunicorn app:app`
 - 새 코드를 배포하면 포함된 스냅샷을 읽습니다. 서버 시작/질문 처리 중 전체 홈페이지를 수집하지 않습니다.
 - API 제공자나 키를 변경할 필요가 없습니다.
+
+### 일반 대화 연결
+
+`gemini_chat.py`가 공식 Gemini REST API를 호출합니다. 기본 모델은 `gemini-3.1-flash-lite`이며,
+모델 장애(500/502/503/504), 모델 없음(404), 응답 시간 초과 때만 `gemini-3.5-flash-lite`로 한 번 전환합니다.
+운영 환경의 `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`로 지정할 수 있습니다. 키 인증 실패, 사용량 한도, 안전 필터는 재시도하지 않습니다.
+실패한 기본 모델은 60초간 건너뛰며, 한 요청의 연결·응답 대기 예산은 Gunicorn 기본 제한보다 짧게 둡니다.
+브라우저에는 키나 공급자의 원문 오류를 보내지 않고, 정해진 오류 코드와 HTTP 상태 진단만 반환합니다.
+NEIS 조회는 Gemini 연결과 독립적으로 유지됩니다.
 
 ### NEIS 실시간 급식·시간표
 

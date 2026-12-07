@@ -1,6 +1,7 @@
 """Small Gemini REST client with bounded calls and credential-free error codes."""
 import os
 import re
+import time
 from types import SimpleNamespace
 import requests
 
@@ -15,6 +16,7 @@ class GeminiError(Exception):
 class GeminiChat:
     def __init__(self, system_instruction):
         self.system_instruction = system_instruction
+        self.primary_retry_after = 0
 
     def generate_content(self, prompt):
         key = (os.environ.get('GOOGLE_API_KEY') or os.environ.get('GEMINI_API_KEY') or '').strip()
@@ -23,6 +25,28 @@ class GeminiChat:
         model = os.environ.get('GEMINI_MODEL', 'gemini-3.1-flash-lite').removeprefix('models/').strip()
         if not re.fullmatch(r'[a-zA-Z0-9._-]+', model):
             raise GeminiError('ai_model_unavailable')
+        fallback = os.environ.get('GEMINI_FALLBACK_MODEL', 'gemini-3.5-flash-lite').removeprefix('models/').strip()
+        models = [model]
+        if fallback != model and re.fullmatch(r'[a-zA-Z0-9._-]+', fallback):
+            models.append(fallback)
+        if len(models) > 1 and time.monotonic() < self.primary_retry_after:
+            models = models[1:]
+        deadline = time.monotonic() + 22
+        for index, current_model in enumerate(models):
+            remaining = deadline - time.monotonic()
+            if remaining < 4:
+                raise GeminiError('ai_timeout', 'network_timeout')
+            timeout = (3, min(8 if index == 0 and len(models) > 1 else 18, remaining - 3))
+            try:
+                return self._request(prompt, key, current_model, timeout)
+            except GeminiError as error:
+                # Do not retry credentials, policy blocks or exhausted quotas.
+                recoverable = error.diagnostic in ('upstream_http_500', 'upstream_http_502', 'upstream_http_503', 'upstream_http_504', 'upstream_http_404', 'network_timeout')
+                if index + 1 == len(models) or not recoverable:
+                    raise
+                self.primary_retry_after = time.monotonic() + 60
+
+    def _request(self, prompt, key, model, timeout):
         try:
             response = requests.post(
                 f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
@@ -32,7 +56,7 @@ class GeminiChat:
                     'contents': [{'role': 'user', 'parts': [{'text': prompt}]}],
                     'generationConfig': {'maxOutputTokens': 4096},
                 },
-                timeout=(5, 18),
+                timeout=timeout,
             )
         except requests.Timeout:
             raise GeminiError('ai_timeout', 'network_timeout') from None
