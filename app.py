@@ -1,6 +1,6 @@
 from flask import Flask, request, jsonify
 from flask_cors import CORS
-from gemini_chat import GeminiChat, GeminiError
+from openai_chat import OpenAIChat, AIError
 import os
 import datetime 
 import urllib.parse
@@ -56,10 +56,11 @@ jeil_setting = """너는 마산제일고등학교 마스코트 '제일콩'이야
 school_knowledge = SchoolKnowledge()
 neis_live = NeisLive()
 
-model = GeminiChat(system_instruction=jeil_setting)
+model = OpenAIChat(system_instruction=jeil_setting)
 
 AI_FAILURES = {
-    "ai_key_missing": (503, "일반 대화용 API 키가 설정되지 않았어요오…! 운영자가 연결 설정을 확인해야 해요 🎀"),
+    "ai_key_missing": (503, "일반 대화용 OpenAI API 키가 아직 연결되지 않았어요오…! 운영자가 서버 설정을 마쳐야 해요 🎀"),
+    "ai_billing_error": (503, "일반 대화 서비스의 이용 한도를 확인해야 해요오…! 운영자가 API 이용 설정을 확인해야 해요 🎀"),
     "ai_auth_error": (503, "일반 대화 서비스 인증에 실패했어요오…! 운영자가 API 키와 접근 권한을 확인해야 해요 🎀"),
     "ai_quota_exceeded": (429, "앗, 일반 대화 서비스의 사용량 한도에 걸렸어요오…! 잠시 뒤에 다시 시도해 주세요 🎀"),
     "ai_model_unavailable": (503, "일반 대화용 모델에 연결하지 못했어요오…! 운영자가 모델 설정을 확인해야 해요 🎀"),
@@ -72,9 +73,9 @@ AI_FAILURES = {
 
 
 def ai_failure(error):
-    code = error.code if isinstance(error, GeminiError) and error.code in AI_FAILURES else "ai_unavailable"
+    code = error.code if isinstance(error, AIError) and error.code in AI_FAILURES else "ai_unavailable"
     status, message = AI_FAILURES[code]
-    diagnostic = error.diagnostic if isinstance(error, GeminiError) else 'server_' + type(error).__name__
+    diagnostic = error.diagnostic if isinstance(error, AIError) else 'server_' + type(error).__name__
     app.logger.warning("AI request failed: %s (%s)", code, diagnostic)
     return jsonify({"reply": message, "error_code": code, "diagnostic": diagnostic}), status
 
@@ -105,7 +106,7 @@ def chat():
 
     if is_image_request:
         try:
-            # 이미지 프롬프트를 영문으로 변환하기 위한 Gemini 요청
+            # 이미지 프롬프트를 영문으로 변환하기 위한 OpenAI 요청
             prompt_gen = generate_content(f"Extract only a short English prompt suitable for AI image generation from this Korean request: '{user_message}'. Output only the English prompt text.")
             english_prompt = prompt_gen.text.strip()
             
