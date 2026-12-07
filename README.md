@@ -1,6 +1,6 @@
 # 제일봇 · 제일콩
 
-마산제일고 마스코트 제일콩의 말투로 대답하는 Flask/OpenAI 챗봇입니다.
+마산제일고 마스코트 제일콩의 말투로 대답하는 Flask/Gemini 챗봇입니다.
 
 ## 공식 홈페이지 자료 연결
 
@@ -8,7 +8,7 @@
 - `school_data/coverage.json`: 수집 시각, 메뉴·게시판별 범위, 누락·오류 기록
 - `sync_school_calendar.py`: 공개 학사일정·급식 달력 보충
 - `school_knowledge.py`: 한국어 부분어 검색으로 질문과 관련 있는 문단을 선택
-- `app.py`: 선택한 자료를 OpenAI에 전달하고 인용한 원문의 링크를 반환
+- `app.py`: 선택한 자료를 Gemini에 전달하고 인용한 원문의 링크를 반환
 - `index.html`: 답변 아래 출처 및 자료 수집일 표시
 
 이는 모델 재훈련이나 홈페이지 전체를 모델에 영구 암기시키는 작업이 아닙니다.
@@ -31,37 +31,37 @@ OCR의 날짜·숫자·고유명사는 오인식할 수 있으므로 중요한 �
 
 ## Render
 
-- Render Environment에 `OPENAI_API_KEY`를 비밀값으로 추가합니다. 키를 소스나 브라우저에 넣지 않습니다.
-- 기본 모델은 `gpt-6-luna`이며, `OPENAI_MODEL`로 Responses API 호환 모델을 지정할 수 있습니다.
+- 기존 Render Environment의 `GOOGLE_API_KEY`를 사용합니다. `GEMINI_API_KEY`도 지원합니다.
+- 기본 모델: `gemini-3.1-flash-lite`. 일시적인 모델 장애 때만 `gemini-3.5-flash-lite`로 한 번 전환합니다.
 - Build Command: `pip install -r requirements.txt`
 - Start Command: `gunicorn app:app`
-- 새 코드를 배포하면 포함된 스냅샷을 읽습니다. 서버 시작/질문 처리 중 전체 홈페이지를 수집하지 않습니다.
-- OpenAI API 이용 잔액과 프로젝트 권한이 필요합니다. ChatGPT 구독과 API 이용 설정은 별도로 확인합니다.
+- OpenAI API는 호출하지 않습니다. 기존 OpenAI 키가 서버에 남아 있어도 대화 요청에 사용하지 않습니다.
 
-### 일반 대화 연결
+### Gemini Flash-Lite 일반 대화
 
-`openai_chat.py`가 공식 OpenAI Responses API를 호출합니다. 제일콩 페르소나와 학교 자료를 매 요청에 전달합니다.
-기존처럼 단일 요청으로 동작하며 서버에 응답을 저장하도록 요청하지 않습니다(`store: false`). 이는 Zero Data Retention 보장이 아닙니다.
-기본 GPT-6 모델에서는 빠른 대화를 위한 reasoning none, verbosity medium과 재사용 페르소나의 명시적 캐시 경계를 사용합니다.
-기존 최대 출력 4096 토큰을 유지하고, 길이 제한으로 끊긴 답변에는 안내를 붙입니다.
-연결 3초·응답 20초 제한을 사용하며 자동 유료 모델 전환이나 재시도는 하지 않습니다.
-인증 실패, 이용 잔액 부족, 요청 빈도 제한, 모델 접근 실패와 타임아웃은 구분합니다. 공급자 오류 원문이나 키 값은 브라우저에 전달하지 않습니다.
-NEIS 조회는 OpenAI 연결과 독립적으로 유지됩니다.
+`gemini_chat.py`가 Google의 공식 generateContent REST API를 호출합니다.
+일반·학교 대화와 이미지 프롬프트 변환 모두 같은 Gemini 경로를 사용하고, 제일콩 말투와 출처 표시는 유지합니다.
+`GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`은 Flash-Lite 이름만 허용합니다. 대체 모델 값을 비우면 동일 모델에 한 번 재시도합니다.
+일시적인 500/502/503/504, 404, 타임아웃에만 짧은 backoff 뒤 최대 한 번 재시도합니다.
+키 오류·무료 사용량 한도·안전 필터에는 재시도하지 않습니다. 전체 대기 예산은 22초이며, 출력이 길이 제한으로 끊기면 표시합니다.
+성공한 대체 모델은 60초간 우선 사용합니다. 두 모델이 모두 실패한 요청은 정상 답변으로 가장하지 않습니다.
+키나 공급자의 오류 원문은 브라우저로 보내지 않습니다. NEIS 조회는 모델 장애와 독립적으로 유지됩니다.
 
-운영 설정 순서: OpenAI에서 만든 키를 Render 서비스의 Environment에 `OPENAI_API_KEY`로 저장하고 재배포합니다.
-키를 담은 로컬 env 파일은 Flask의 정적 파일 폴더 밖에 보관하고 GitHub에 커밋하지 않습니다.
+Flash-Lite는 무료 등급을 제공하지만, 무료 사용 한도와 대상 여부는 Google 프로젝트의 계정·요금 설정에 따릅니다.
+이 코드는 결제 계정이나 요금 등급을 활성화하지 않으며, 무료 한도를 초과해 다른 유료 제공자로 자동 전환하지 않습니다.
+https://aistudio.google.com/docs/models/gemini-3.1-flash-lite#pricing
 
 ### NEIS 실시간 급식·시간표
 
 Render의 Environment에서 `NEIS_API_KEY`에 NEIS 인증키를 추가하고 재배포합니다.
-기존 이름 `NEIS_KEY`도 지원합니다. 키 값은 코드·브라우저·OpenAI에 전달하지 않습니다.
+기존 이름 `NEIS_KEY`도 지원합니다. 키 값은 코드·브라우저·Gemini에 전달하지 않습니다.
 학교 코드는 경남교육청 `S10`, 마산제일고 `9010092`입니다.
 
 - `오늘 급식`, `내일 점심`, `11월 23일 급식`, `이번 주 급식`
 - `내일 1학년 1반 시간표`, `다음 주 2학년 3반 시간표`
 - 학년·반이 없으면 먼저 묻고, 다음 메시지의 `1학년 1반`으로 이어서 조회합니다.
 
-급식·시간표 요청은 저장된 홈페이지 자료와 OpenAI 답변을 우회하여 공식 NEIS API를 직접 호출합니다.
+급식·시간표 요청은 저장된 홈페이지 자료와 Gemini 답변을 우회하여 공식 NEIS API를 직접 호출합니다.
 조회 결과는 최대 5분간 캐시하고 실제 조회 시각을 표시합니다.
 키 미설정·네트워크/API 오류·등록 정보 없음은 구분하며, 예전 식단이나 추측한 수업으로 대체하지 않습니다.
 개별 변경 수업은 학교 공지를 함께 확인해야 합니다.
@@ -100,4 +100,4 @@ python -m unittest discover -p test_school_knowledge.py
 ```
 
 검색·출처·입력 검증·HTML 추출 및 자료 파일 누락 처리를 확인합니다.
-OpenAI의 실제 응답은 별도로 실제 API 키가 있는 배포 환경에서 확인해야 합니다.
+Gemini의 실제 응답은 별도로 실제 API 키가 있는 배포 환경에서 확인해야 합니다.

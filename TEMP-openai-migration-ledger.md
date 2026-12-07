@@ -1,3 +1,5 @@
+Current status (2026-12-08): superseded by the user-requested return to Gemini Flash-Lite. Runtime OpenAI calls were removed; existing credentials were not deleted or used. The following ledger is historical evidence of the earlier OpenAI migration.
+
 # OpenAI API migration ledger
 Date: 2026-12-08 (Asia/Seoul)
 Application: Elf-0507/jail-bot, Flask on Render at jeilbot.kro.kr.
@@ -47,7 +49,8 @@ Every heading of responses-api-guidance.md was reviewed. Supported features do n
 - Meals/timetables: NeisLive before model route, no OpenAI key needed.
 - Errors: distinguish missing key, authentication, exhausted billing credits, rate limits, model access, timeout, refusal, incomplete output, malformed/empty response; never publish provider error text or credentials.
 - Tests: python -m unittest discover: 26 passing after migration. Tests cover both app routes, instructions, source retrieval, NEIS bypass, request headers/body/options, compatible overrides, billing-vs-rate errors, bounded timeout, no credential leakage and incomplete output.
-- Pending: production secret configuration and successful live answer after account credit availability.
+- Production configuration: user explicitly approved sending the generated key to Render; OPENAI_API_KEY saved and environment-triggered deployment dep-dcbdahrrjlhs73crr9r0 reached Live on commit e29c1a37bd024b7f98223b5a1a3600bb1d26e7e3. Browser smoke test reached the OpenAI billing-limit error; plaintext key never appeared in output.
+- Pending: account credit availability and a successful live generated answer. No billing transaction was performed.
 - Later optional features: conversation memory/streaming are not part of this provider replacement.
 
 ## Official sources checked
