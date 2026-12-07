@@ -1,8 +1,6 @@
 from flask import Flask, request, jsonify
 from flask_cors import CORS
-import google.generativeai as genai
-from google.api_core import exceptions as google_errors
-from google.auth.exceptions import DefaultCredentialsError
+from gemini_chat import GeminiChat, GeminiError
 import os
 import datetime 
 import urllib.parse
@@ -15,8 +13,6 @@ from neis_live import NeisLive
 app = Flask(__name__, static_folder='.', static_url_path='')
 CORS(app)
 
-GOOGLE_API_KEY = os.environ.get("GOOGLE_API_KEY")
-genai.configure(api_key=GOOGLE_API_KEY)
 
 # 🏫 마산제일고 AI 페르소나 설정
 jeil_setting = """너는 마산제일고등학교 마스코트 '제일콩'이야. 학교 챗봇 '제일봇'에서 학생들의 학교생활을 도와줘.
@@ -60,35 +56,30 @@ jeil_setting = """너는 마산제일고등학교 마스코트 '제일콩'이야
 school_knowledge = SchoolKnowledge()
 neis_live = NeisLive()
 
-model = genai.GenerativeModel(
-    model_name=os.environ.get("GEMINI_MODEL", "gemini-3.1-flash-lite"),
-    system_instruction=jeil_setting,
-)
+model = GeminiChat(system_instruction=jeil_setting)
+
+AI_FAILURES = {
+    "ai_key_missing": (503, "일반 대화용 API 키가 설정되지 않았어요오…! 운영자가 연결 설정을 확인해야 해요 🎀"),
+    "ai_auth_error": (503, "일반 대화 서비스 인증에 실패했어요오…! 운영자가 API 키와 접근 권한을 확인해야 해요 🎀"),
+    "ai_quota_exceeded": (429, "앗, 일반 대화 서비스의 사용량 한도에 걸렸어요오…! 잠시 뒤에 다시 시도해 주세요 🎀"),
+    "ai_model_unavailable": (503, "일반 대화용 모델에 연결하지 못했어요오…! 운영자가 모델 설정을 확인해야 해요 🎀"),
+    "ai_timeout": (504, "으으… 일반 대화 응답이 오래 걸려서 멈췄어요오! 잠시 뒤에 다시 톡 보내주세요 🎀"),
+    "ai_request_rejected": (503, "일반 대화 요청을 서비스가 받지 못했어요오…! 운영자가 연결 설정을 확인해야 해요 🎀"),
+    "ai_response_blocked": (422, "앗, 그 요청에는 답변을 만들 수 없었어요오…! 다른 내용으로 톡 물어봐 주세요 🎀"),
+    "ai_empty_response": (503, "어라라… 대화 서비스가 빈 답변을 보냈어요오! 다시 한 번 톡 보내주세요 🎀"),
+    "ai_unavailable": (503, "에에엣, 일반 대화 서비스에 연결하지 못했어요오…! 잠시 뒤에 다시 톡 보내주세요 🎀"),
+}
 
 
 def ai_failure(error):
-    """Return a safe diagnosis without publishing provider messages or credentials."""
-    if isinstance(error, DefaultCredentialsError):
-        code, status, message = 'ai_key_missing', 503, '일반 대화용 API 키가 설정되지 않았어요오…! 운영자가 연결 설정을 확인해야 해요 🎀'
-    elif isinstance(error, (google_errors.Unauthenticated, google_errors.PermissionDenied)):
-        code, status, message = 'ai_auth_error', 503, '일반 대화 서비스 인증에 실패했어요오…! 운영자가 API 키와 접근 권한을 확인해야 해요 🎀'
-    elif isinstance(error, google_errors.ResourceExhausted):
-        code, status, message = 'ai_quota_exceeded', 429, '앗, 일반 대화 서비스의 사용량 한도에 걸렸어요오…! 잠시 뒤에 다시 시도해 주세요 🎀'
-    elif isinstance(error, google_errors.NotFound):
-        code, status, message = 'ai_model_unavailable', 503, '일반 대화용 모델에 연결하지 못했어요오…! 운영자가 모델 설정을 확인해야 해요 🎀'
-    elif isinstance(error, google_errors.DeadlineExceeded):
-        code, status, message = 'ai_timeout', 504, '으으… 일반 대화 응답이 오래 걸려서 멈췄어요오! 잠시 뒤에 다시 톡 보내주세요 🎀'
-    elif isinstance(error, google_errors.InvalidArgument):
-        code, status, message = 'ai_request_rejected', 503, '일반 대화 요청을 서비스가 받지 못했어요오…! 운영자가 연결 설정을 확인해야 해요 🎀'
-    else:
-        code, status, message = 'ai_unavailable', 503, '에에엣, 일반 대화 서비스에 연결하지 못했어요오…! 잠시 뒤에 다시 톡 보내주세요 🎀'
-    app.logger.warning('AI request failed: %s (%s)', code, type(error).__name__)
-    return jsonify({'reply': message, 'error_code': code}), status
+    code = error.code if isinstance(error, GeminiError) and error.code in AI_FAILURES else "ai_unavailable"
+    status, message = AI_FAILURES[code]
+    app.logger.warning("AI request failed: %s (%s)", code, type(error).__name__)
+    return jsonify({"reply": message, "error_code": code}), status
 
 
 def generate_content(prompt):
-    # Stay below Gunicorn's worker timeout; SDK retries can otherwise outlive it.
-    return model.generate_content(prompt, request_options={'timeout': 20, 'retry': None})
+    return model.generate_content(prompt)
 
 @app.route('/')
 def home():

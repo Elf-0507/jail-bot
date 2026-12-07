@@ -1,48 +1,92 @@
+import os
 import unittest
 from types import SimpleNamespace
-from unittest.mock import patch
-
-from google.api_core import exceptions as errors
-from google.auth.exceptions import DefaultCredentialsError
-
+from unittest.mock import Mock, patch
+import requests
+from gemini_chat import GeminiChat, GeminiError
 import app as bot
 
 
 class ChatTests(unittest.TestCase):
-    def setUp(self):
-        self.client = bot.app.test_client()
-
-    def test_general_conversation_has_a_bounded_request(self):
+    def test_general_conversation(self):
         with patch.object(bot.neis_live, 'answer', return_value=None), \
              patch.object(bot.school_knowledge, 'context', return_value=('', [])), \
-             patch.object(bot.model, 'generate_content', return_value=SimpleNamespace(text='안녕하세요오~!')) as generate:
-            result = self.client.post('/chat', json={'message': '안녕'})
+             patch.object(bot.model, 'generate_content', return_value=SimpleNamespace(text='안녕하세요오~!')):
+            result = bot.app.test_client().post('/chat', json={'message': '안녕'})
         self.assertEqual(result.status_code, 200)
         self.assertEqual(result.json['reply'], '안녕하세요오~!')
-        self.assertEqual(generate.call_args.kwargs['request_options'], {'timeout': 20, 'retry': None})
 
-    def test_failures_are_distinct_and_do_not_expose_provider_secrets(self):
-        cases = [
-            (DefaultCredentialsError, 'ai_key_missing', 503),
-            (errors.PermissionDenied, 'ai_auth_error', 503),
-            (errors.ResourceExhausted, 'ai_quota_exceeded', 429),
-            (errors.NotFound, 'ai_model_unavailable', 503),
-            (errors.DeadlineExceeded, 'ai_timeout', 504),
-            (errors.InvalidArgument, 'ai_request_rejected', 503),
-            (RuntimeError, 'ai_unavailable', 503),
-        ]
-        for error, code, status in cases:
+    def test_safe_failure_codes(self):
+        for code, (status, _) in bot.AI_FAILURES.items():
             with self.subTest(code=code), \
                  patch.object(bot.neis_live, 'answer', return_value=None), \
                  patch.object(bot.school_knowledge, 'context', return_value=('', [])), \
-                 patch.object(bot.model, 'generate_content', side_effect=error('private-provider-secret')):
-                with self.assertLogs(bot.app.logger, level='WARNING') as logs:
-                    result = self.client.post('/chat', json={'message': '안녕'})
+                 patch.object(bot.model, 'generate_content', side_effect=GeminiError(code)):
+                result = bot.app.test_client().post('/chat', json={'message': '안녕'})
                 self.assertEqual(result.status_code, status)
                 self.assertEqual(result.json['error_code'], code)
-                self.assertNotIn('private-provider-secret', result.get_data(as_text=True))
-                self.assertNotIn('private-provider-secret', str(logs.output))
+
+
+class GeminiClientTests(unittest.TestCase):
+    def setUp(self):
+        self.env = patch.dict(os.environ, {'GOOGLE_API_KEY': 'private-key', 'GEMINI_API_KEY': '', 'GEMINI_MODEL': 'gemini-3.1-flash-lite'})
+        self.env.start()
+        self.addCleanup(self.env.stop)
+        self.client = GeminiChat('제일콩 말투')
+
+    @staticmethod
+    def response(payload, status=200):
+        return Mock(status_code=status, json=Mock(return_value=payload))
+
+    def test_success_keeps_system_instruction_and_bounds_timeout(self):
+        payload = {'candidates': [{'content': {'parts': [{'text': 'hidden', 'thought': True}, {'text': '안녕!'}]}}]}
+        with patch('gemini_chat.requests.post', return_value=self.response(payload)) as post:
+            self.assertEqual(self.client.generate_content('인사해줘').text, '안녕!')
+        call = post.call_args
+        self.assertNotIn('private-key', call.args[0])
+        self.assertEqual(call.kwargs['headers']['x-goog-api-key'], 'private-key')
+        self.assertEqual(call.kwargs['timeout'], (5, 18))
+        self.assertEqual(call.kwargs['json']['systemInstruction']['parts'][0]['text'], '제일콩 말투')
+        self.assertEqual(call.kwargs['json']['contents'][0]['parts'][0]['text'], '인사해줘')
+
+    def test_missing_key_fails_before_network_and_alias_is_supported(self):
+        with patch.dict(os.environ, {'GOOGLE_API_KEY': '', 'GEMINI_API_KEY': ''}), patch('gemini_chat.requests.post') as post:
+            with self.assertRaises(GeminiError) as caught:
+                self.client.generate_content('안녕')
+            self.assertEqual(caught.exception.code, 'ai_key_missing')
+            post.assert_not_called()
+        payload = {'candidates': [{'content': {'parts': [{'text': '안녕'}]}}]}
+        with patch.dict(os.environ, {'GOOGLE_API_KEY': '', 'GEMINI_API_KEY': 'alias-key'}), \
+             patch('gemini_chat.requests.post', return_value=self.response(payload)) as post:
+            self.client.generate_content('안녕')
+            self.assertEqual(post.call_args.kwargs['headers']['x-goog-api-key'], 'alias-key')
+
+    def test_provider_errors_are_distinct_and_sanitized(self):
+        cases = [(400, 'API_KEY_INVALID', 'ai_auth_error'), (403, '', 'ai_auth_error'),
+                 (404, '', 'ai_model_unavailable'), (429, '', 'ai_quota_exceeded'),
+                 (500, '', 'ai_unavailable')]
+        for status, reason, code in cases:
+            response = self.response({'error': {'message': 'private-key', 'details': [{'reason': reason}]}}, status)
+            with self.subTest(code=code), patch('gemini_chat.requests.post', return_value=response):
+                with self.assertRaises(GeminiError) as caught:
+                    self.client.generate_content('안녕')
+                self.assertEqual(caught.exception.code, code)
+                self.assertNotIn('private-key', str(caught.exception))
+
+    def test_timeout_and_blocked_or_empty_output(self):
+        with patch('gemini_chat.requests.post', side_effect=requests.Timeout('private-key')):
+            with self.assertRaises(GeminiError) as caught:
+                self.client.generate_content('안녕')
+            self.assertEqual(caught.exception.code, 'ai_timeout')
+        for payload, code in [({'promptFeedback': {'blockReason': 'SAFETY'}}, 'ai_response_blocked'),
+                              ({'candidates': [{'finishReason': 'SAFETY'}]}, 'ai_response_blocked'),
+                              ({'candidates': [{'content': {}}]}, 'ai_empty_response')]:
+            with self.subTest(code=code), patch('gemini_chat.requests.post', return_value=self.response(payload)):
+                with self.assertRaises(GeminiError) as caught:
+                    self.client.generate_content('안녕')
+                self.assertEqual(caught.exception.code, code)
 
 
 if __name__ == '__main__':
     unittest.main()
+
