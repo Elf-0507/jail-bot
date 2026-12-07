@@ -74,8 +74,9 @@ AI_FAILURES = {
 def ai_failure(error):
     code = error.code if isinstance(error, GeminiError) and error.code in AI_FAILURES else "ai_unavailable"
     status, message = AI_FAILURES[code]
-    app.logger.warning("AI request failed: %s (%s)", code, type(error).__name__)
-    return jsonify({"reply": message, "error_code": code}), status
+    diagnostic = error.diagnostic if isinstance(error, GeminiError) else 'server_' + type(error).__name__
+    app.logger.warning("AI request failed: %s (%s)", code, diagnostic)
+    return jsonify({"reply": message, "error_code": code, "diagnostic": diagnostic}), status
 
 
 def generate_content(prompt):

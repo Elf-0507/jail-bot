@@ -6,8 +6,9 @@ import requests
 
 
 class GeminiError(Exception):
-    def __init__(self, code):
+    def __init__(self, code, diagnostic='provider_error'):
         self.code = code
+        self.diagnostic = diagnostic
         super().__init__(code)
 
 
@@ -34,14 +35,18 @@ class GeminiChat:
                 timeout=(5, 18),
             )
         except requests.Timeout:
-            raise GeminiError('ai_timeout') from None
+            raise GeminiError('ai_timeout', 'network_timeout') from None
+        except requests.exceptions.SSLError:
+            raise GeminiError('ai_unavailable', 'tls_error') from None
+        except requests.ConnectionError:
+            raise GeminiError('ai_unavailable', 'connection_error') from None
         except requests.RequestException:
-            raise GeminiError('ai_unavailable') from None
+            raise GeminiError('ai_unavailable', 'request_error') from None
         # Provider errors can contain credentials or private request text. Never expose them.
         try:
             payload = response.json()
         except ValueError:
-            raise GeminiError('ai_unavailable') from None
+            raise GeminiError('ai_unavailable', 'invalid_json') from None
         if response.status_code >= 400:
             error = payload.get('error', {}) if isinstance(payload, dict) else {}
             reasons = {
@@ -49,10 +54,10 @@ class GeminiChat:
                 if isinstance(detail, dict)
             }
             if response.status_code in (401, 403) or any(reason.startswith('API_KEY_') for reason in reasons):
-                raise GeminiError('ai_auth_error')
+                raise GeminiError('ai_auth_error', f'upstream_http_{response.status_code}')
             code = {400: 'ai_request_rejected', 404: 'ai_model_unavailable',
                     429: 'ai_quota_exceeded', 504: 'ai_timeout'}.get(response.status_code, 'ai_unavailable')
-            raise GeminiError(code)
+            raise GeminiError(code, f'upstream_http_{response.status_code}')
         if not isinstance(payload, dict):
             raise GeminiError('ai_unavailable')
         candidates = payload.get('candidates') or []
