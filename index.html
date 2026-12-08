@@ -6,10 +6,13 @@
 <meta name="theme-color" content="#d9e6fa">
 <meta name="description" content="제일콩·제콩이와 함께하는 학교생활 대화.">
 <title>제일콩·제콩이와 함께</title>
-<link rel="preload" href="/assets/campus-spring.webp" as="image">
 <link rel="stylesheet" href="/assets/chat-campus.css">
+<link rel="stylesheet" href="/assets/campus-scene.css">
+<script src="/assets/campus-scene.js" defer></script>
 </head>
 <body>
+<canvas id="weatherRain" aria-hidden="true"></canvas>
+<canvas id="weatherWater" aria-hidden="true"></canvas>
 <svg class="svg-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
 <symbol id="i-edit" viewBox="0 0 24 24"><path d="m15 4 5 5M4 20l5-1L21 7a2 2 0 0 0-5-5L4 14l-1 6h17"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
@@ -18,7 +21,9 @@
 <main class="stage">
 <figure class="mascot mascot-left"><img src="/assets/jekongi-cutout.webp" alt="보라색 단발 머리 제콩이" width="1024" height="1536" fetchpriority="high"></figure>
 <section class="chat-panel" aria-label="학교생활 대화">
-<header class="panel-header"><button type="button" class="new-chat" data-reset><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg>새 대화</button></header>
+<header class="panel-header">
+<details class="campus-weather" id="campusWeather"><summary id="weatherSummary">학교의 하루</summary><div class="weather-info"><p id="weatherDescription">학교 기준 계절과 시간에 맞춘 풍경이에요.</p><p id="weatherTimestamp"></p><a href="https://www.data.go.kr/data/15084084/openapi.do" target="_blank" rel="noopener noreferrer">출처: 기상청 · 학교 인근 격자 관측·예보</a><button type="button" id="weatherMotion" aria-pressed="true">움직임 끄기</button></div></details>
+<button type="button" class="new-chat" data-reset><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg>새 대화</button></header>
 <div class="chat-messages" id="chatMessages" role="log" aria-label="대화 내용" aria-live="polite" aria-relevant="additions"></div>
 <form class="composer" id="chatForm">
 <button type="button" class="composer-reset" data-reset aria-label="새 대화 시작" title="새 대화 시작"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>

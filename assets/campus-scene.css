@@ -1,0 +1,40 @@
+body { background-image: var(--campus-background, url('/assets/campus-spring.webp')); isolation: isolate; }
+body::before { z-index: 0; }
+.stage { z-index: 2; grid-template-columns: minmax(0,1fr) minmax(390px, min(45vw, 660px)) minmax(0,1fr); gap: 12px; max-width: 1920px; }
+.mascot img { width: 145%; height: 100%; max-height: 940px; filter: none; }
+body.has-umbrella .mascot img { width: 100%; }
+.mascot { z-index: 1; }
+.chat-panel { position: relative; z-index: 2; }
+.panel-header { justify-content: space-between; gap: 10px; overflow: visible; }
+.campus-weather { font-size: 14px; position: relative; min-width: 0; }
+.campus-weather summary { list-style: none; cursor: pointer; padding: 10px 8px; min-height: 44px; display: flex; align-items: center; gap: 7px; border-radius: 14px; }
+.campus-weather summary::-webkit-details-marker { display: none; }
+.campus-weather summary::after { content: ''; width: 6px; height: 6px; border-right: 1.5px solid; border-bottom: 1.5px solid; transform: translateY(-2px) rotate(45deg); flex: none; }
+.weather-info { position: absolute; left: 0; top: 100%; width: min(310px, 75vw); padding: 16px; background: #fffffff7; border: 1px solid #d1c6eb; border-radius: 16px; box-shadow: 0 6px 20px #26365c20; z-index: 10; font-size: 14px; line-height: 1.6; }
+.weather-info p { margin: 0 0 10px; }
+.weather-info a { color: #535b9d; display: block; }
+.weather-info button { margin-top: 12px; padding: 8px 12px; border: 1px solid #d1c6eb; border-radius: 12px; background: #f4f0ff; color: #414d78; min-height: 40px; }
+body[data-phase='night'] .chat-panel { background: #f3f2ffde; border-color: #aaafe0; }
+body[data-phase='night'] .mascot img { filter: brightness(.84) saturate(.87); }
+body[data-phase='evening'] .mascot img { filter: sepia(.06) saturate(.94); }
+#weatherRain, #weatherWater { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#weatherRain { z-index: 1; }
+#weatherWater { z-index: 3; }
+@media (max-width:1050px) and (min-width:761px) {
+  .stage { grid-template-columns: minmax(0,1fr) minmax(370px,48%) minmax(0,1fr); gap: 8px; }
+}
+@media (max-width:760px) {
+  .stage { grid-template-columns: 1fr 1fr; grid-template-rows: 164px minmax(0,1fr); gap: 0; }
+  .mascot img { height: 450px; width: auto; max-height: none; }
+  body.has-umbrella .mascot img { height: auto; width: 100%; object-position: center top; }
+  .panel-header { padding: 7px 10px; }
+  .campus-weather { font-size: 14px; }
+  .campus-weather summary { padding: 8px 3px; }
+  .new-chat { white-space: nowrap; }
+}
+@media (max-height:700px) and (max-width:760px) {
+  .stage { grid-template-rows: 125px minmax(0,1fr); }
+  .mascot img { height: 350px; }
+  body.has-umbrella .mascot img { height: auto; }
+}
+body.keyboard-open .stage { grid-template-rows: 0 minmax(0,1fr); }

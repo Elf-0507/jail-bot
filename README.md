@@ -93,10 +93,21 @@ python -c 'from enrich_school_images import merge_ocr_data; merge_ocr_data("scho
 이미지 인식은 Render 실행에 필요하지 않으며 API 비용을 발생시키지 않습니다.
 학교 홈페이지: https://masanjeil-h.gne.go.kr/masanjeil-h/main.do
 
-## 확인
+## 계절·시간·날씨 풍경
+
+- `KMA_API_KEY`: 공공데이터포털 기상청 단기예보 조회서비스 인증키. Render 환경변수에만 저장하며 브라우저로 전송하지 않습니다.
+- `/api/campus-scene`: 마산제일고 고정 위치(35.2615368, 128.5052569)를 기상청 5km 격자로 변환해 초단기실황·초단기예보를 조회합니다. 방문자 위치는 사용하지 않습니다.
+- Asia/Seoul 날짜의 사계절, 학교 위치의 근사 일출·일몰로 아침/낮/저녁/밤을 선택합니다. 옷은 계절별 기본/우산 16종, 배경은 맑음/흐림/젖은 풍경 48종입니다.
+- 날씨는 프로세스별 15분 캐시, 실패 시 최근 2시간 이내 자료만 표시하며 오래된 자료임을 알립니다. 그 이후에는 계절·시간만 반영하고 강수 효과를 끕니다. 실패 후 60초 재시도 제한을 둡니다.
+- 비 효과는 Canvas에서 캐릭터 알파 윤곽·채팅창과 충돌하고 우산 아래로 통과하지 않습니다. 우산 표면 물튀김은 그리지 않으며 가장자리 낙수와 채팅창 테두리 흐름만 표현합니다. 배경에 빗줄기를 구워 넣지 않습니다.
+- 날씨 요약을 펼치면 기상청 출처·자료 시각과 움직임 제어가 나옵니다. 시스템 동작 줄이기 및 숨겨진 탭에서는 효과를 멈춥니다.
+- 로컬 호스트에서만 `?scene-preview=winter,day,rain`으로 외부 API 없이 장면을 점검할 수 있습니다. 공개 서버에서는 이 매개변수를 무시합니다.
+- 위치 근거: https://ko.wikipedia.org/wiki/마산제일고등학교 · 날씨: https://www.data.go.kr/data/15084084/openapi.do
+
+## 전체 확인
 
 ```sh
-python -m unittest discover -p test_school_knowledge.py
+python -m unittest discover
 ```
 
 검색·출처·입력 검증·HTML 추출 및 자료 파일 누락 처리를 확인합니다.

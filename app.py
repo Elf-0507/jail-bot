@@ -9,6 +9,7 @@ import re
 from zoneinfo import ZoneInfo
 from school_knowledge import SchoolKnowledge
 from neis_live import NeisLive
+from campus_weather import CampusWeather
 
 app = Flask(__name__, static_folder='.', static_url_path='')
 CORS(app)
@@ -55,6 +56,7 @@ jeil_setting = """너는 마산제일고등학교 마스코트 '제일콩'이야
 
 school_knowledge = SchoolKnowledge()
 neis_live = NeisLive()
+campus_weather = CampusWeather()
 
 model = GeminiChat(system_instruction=jeil_setting)
 
@@ -87,6 +89,13 @@ def generate_content(prompt):
 @app.route('/')
 def home():
     return app.send_static_file('index.html')
+
+
+@app.route('/api/campus-scene')
+def campus_scene():
+    response = jsonify(campus_weather.scene())
+    response.headers['Cache-Control'] = 'no-store'
+    return response
 
 @app.route('/chat', methods=['POST'])
 def chat():
