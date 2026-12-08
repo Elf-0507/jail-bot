@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="/assets/chat-campus.css">
 <link rel="stylesheet" href="/assets/campus-scene.css">
 <script src="/assets/campus-scene.js" defer></script>
+<script src="/assets/chat-viewport.js" defer></script>
 </head>
 <body>
 <canvas id="weatherRain" aria-hidden="true"></canvas>
@@ -27,7 +28,7 @@
 <div class="chat-messages" id="chatMessages" role="log" aria-label="대화 내용" aria-live="polite" aria-relevant="additions"></div>
 <form class="composer" id="chatForm">
 <button type="button" class="composer-reset" data-reset aria-label="새 대화 시작" title="새 대화 시작"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
-<label class="input-wrap" for="chatInput"><span class="sr-only">메시지 입력</span><input type="text" class="chat-input" id="chatInput" maxlength="8000" placeholder="메시지 입력" autocomplete="off" enterkeyhint="send"></label>
+<label class="input-wrap" for="chatInput"><span class="sr-only">메시지 입력</span><textarea class="chat-input" id="chatInput" rows="1" maxlength="8000" placeholder="메시지 입력" autocomplete="off" autocapitalize="sentences" inputmode="text" enterkeyhint="send" aria-label="메시지 입력"></textarea></label>
 <button type="submit" class="send-btn" id="sendButton" aria-label="메시지 보내기"><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button>
 </form>
 </section>
@@ -144,7 +145,9 @@ document.getElementById('chatForm').addEventListener('submit', event => {
     sendMessage();
 });
 chatInput.addEventListener('keydown', event => {
-    if (event.key === 'Enter' && (event.isComposing || event.keyCode === 229)) event.preventDefault();
+    if (event.key !== 'Enter') return;
+    if (event.isComposing || event.keyCode === 229) return;
+    if (!event.shiftKey) { event.preventDefault(); sendMessage(); }
 });
 document.querySelectorAll('[data-reset]').forEach(button => button.addEventListener('click', () => {
     if (isSending) return;
@@ -153,18 +156,6 @@ document.querySelectorAll('[data-reset]').forEach(button => button.addEventListe
     chatInput.value = '';
     chatInput.focus({preventScroll: true});
 }));
-const baselineHeight = window.innerHeight;
-function fitViewport() {
-    const viewport = window.visualViewport;
-    const height = viewport ? viewport.height : window.innerHeight;
-    document.documentElement.style.setProperty('--app-height', height + 'px');
-    const focused = document.activeElement === chatInput;
-    document.body.classList.toggle('keyboard-open', Boolean(focused && window.innerWidth <= 760 && baselineHeight - height > 140));
-}
-window.addEventListener('resize', fitViewport);
-if (window.visualViewport) window.visualViewport.addEventListener('resize', fitViewport);
-chatInput.addEventListener('blur', fitViewport);
-fitViewport();
 
 </script>
 </body>

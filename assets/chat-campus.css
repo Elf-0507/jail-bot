@@ -10,7 +10,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; height: var(--app-height); overflow: hidden; color: var(--ink); background: #b8d1f5 url("/assets/campus-spring.webp") center center / cover no-repeat; }
 body::before { content: ""; position: fixed; inset: 0; pointer-events: none; background: linear-gradient(180deg, #edf2ff0a, #e2dafa12); }
-button, input { font: inherit; }
+button, input, textarea { font: inherit; }
 button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 button:disabled { opacity: .5; cursor: default; }
 button:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid #7289da; outline-offset: 3px; }
