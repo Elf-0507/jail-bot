@@ -97,6 +97,13 @@ def campus_scene():
     response.headers['Cache-Control'] = 'no-store'
     return response
 
+@app.route('/api/ready')
+def ready():
+    # Readiness never sends a paid or quota-consuming model request.
+    response = jsonify({"ready": True})
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
 @app.route('/chat', methods=['POST'])
 def chat():
     data = request.get_json(silent=True)

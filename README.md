@@ -112,3 +112,11 @@ python -m unittest discover
 
 검색·출처·입력 검증·HTML 추출 및 자료 파일 누락 처리를 확인합니다.
 Gemini의 실제 응답은 별도로 실제 API 키가 있는 배포 환경에서 확인해야 합니다.
+
+## 전용 로딩 화면과 정적 프런트엔드
+
+`node scripts/build-frontend.mjs`로 공개 파일만 `dist/`에 복사합니다. Render Static Site의 Build Command는 이 명령, Publish Directory는 `dist`입니다. 정적 빌드는 기존 `https://jail-bot-r4zi.onrender.com`을 API 주소로 사용하며 키는 포함하지 않습니다.
+
+접속하면 로딩 화면만 표시하고 `/api/ready`를 최대 90초 동안 확인합니다. 연결 후 날씨 조회와 선택된 배경·캐릭터의 이미지 디코딩이 완료되어야 대화 화면을 공개합니다. 날씨 실패 시 계절·시간 기본 장면을 사용하고, 해당 이미지 실패 시 기존 기본 자산을 사용합니다. 계속 실패하면 화면을 숨긴 채 다시 시도 버튼을 표시합니다. 준비 확인은 Gemini 호출을 발생시키지 않습니다.
+
+기존 도메인을 정적 사이트로 옮겨야 Render 절전 대기 화면도 대체됩니다. 백엔드의 `onrender.com` 주소는 계속 유지해야 합니다.

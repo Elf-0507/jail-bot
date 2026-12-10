@@ -33,7 +33,11 @@
   const assetCache = new Map();
   function loadAsset(url) {
     if (assetCache.has(url)) return assetCache.get(url);
-    const task = new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=url;});
+    const task = new Promise((resolve,reject)=>{
+      const img=new Image(),timeout=setTimeout(()=>reject(new Error('image_timeout')),15000);
+      img.onload=async()=>{try{await img.decode();clearTimeout(timeout);resolve(img);}catch(e){clearTimeout(timeout);reject(e);}};
+      img.onerror=()=>{clearTimeout(timeout);reject(new Error('image_failed'));};img.src=url;
+    });
     assetCache.set(url,task);
     task.catch(()=>assetCache.delete(url));
     // Only a small handful of scenes are used during a visit.
@@ -46,7 +50,7 @@
     const changed = !current || current.background!==s.background || current.mascots.jeilkong!==s.mascots.jeilkong;
     if(changed) {
       try { await Promise.all([s.background,s.mascots.jekongi,s.mascots.jeilkong].map(loadAsset)); }
-      catch (_) { return; }
+      catch (_) { return false; }
       if(revision!==generation) return;
       document.body.style.setProperty('--campus-background',`url("${s.background}")`);
       left.src=s.mascots.jekongi;right.src=s.mascots.jeilkong;
@@ -64,6 +68,7 @@
     if(s.sunrise&&s.sunset) timestamp.textContent+=` · 일출 약 ${s.sunrise} / 일몰 약 ${s.sunset}`;
     rain.setWeather(s.precipitation);
     requestAnimationFrame(()=>rain.measure());
+    return true;
   }
 
   class RainScene {
@@ -184,16 +189,35 @@
   function motionLabel(){const enabled=motion&&!reducedMotion.matches;motionButton.textContent=enabled?'움직임 끄기':'움직임 켜기';motionButton.setAttribute('aria-pressed',String(enabled));}
   motionButton.addEventListener('click',()=>{motion=!motion;localStorage.setItem('campus-motion',motion?'on':'off');motionLabel();rain.sync();});
   reducedMotion.addEventListener('change',motionLabel);motionLabel();
-  const initial=koreaClock();applyScene(localScene(initial.season,initial.phase));
   // Preview controls are intentionally restricted to local development hosts.
   const preview=['localhost','127.0.0.1'].includes(location.hostname)?new URLSearchParams(location.search).get('scene-preview'):null;
-  if(preview){const [s,p,c]=preview.split(',');if(Object.hasOwn(seasons,s)&&Object.hasOwn(phases,p)&&Object.hasOwn(conditions,c)){applyScene({...localScene(s,p,c),weather_status:'current',temperature:12});return;}}
+
   async function refresh(){
     if(requestRunning||document.hidden)return;requestRunning=true;
     const abort=new AbortController(),deadline=setTimeout(()=>abort.abort(),12000);
-    try{const response=await fetch('/api/campus-scene',{signal:abort.signal,cache:'no-store'});if(response.ok)await applyScene(await response.json());}
-    catch(_){if(!current||current.condition==='unknown'||!current.fetched_at||Date.now()-Date.parse(current.fetched_at)>7200000){const c=koreaClock();applyScene(localScene(c.season,c.phase));}}
+    try{const response=await fetch(window.jeilApi('/api/campus-scene'),{signal:abort.signal,cache:'no-store'});if(response.ok)return await applyScene(await response.json());}
+    catch(_){if(!current||current.condition==='unknown'||!current.fetched_at||Date.now()-Date.parse(current.fetched_at)>7200000){const c=koreaClock();return await applyScene(localScene(c.season,c.phase));}}
     finally{clearTimeout(deadline);requestRunning=false;clearTimeout(timer);timer=setTimeout(refresh,300000);}
   }
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});refresh();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!document.body.classList.contains('is-loading'))refresh();});
+  async function start(){
+    try{
+      await window.jeilBoot.serverReady;
+      document.getElementById('bootStatus').textContent='풍경과 두 친구를 준비하고 있어요';
+      if(preview){
+        const [s,p,c]=preview.split(',');
+        if(Object.hasOwn(seasons,s)&&Object.hasOwn(phases,p)&&Object.hasOwn(conditions,c))await applyScene({...localScene(s,p,c),weather_status:'current',temperature:12});
+      }else await refresh();
+      if(!current){const c=koreaClock();await applyScene(localScene(c.season,c.phase));}
+      if(!current){
+        // An individual seasonal asset failure can still use the bundled originals.
+        await Promise.all(['/assets/campus-spring.webp','/assets/jekongi-cutout.webp','/assets/jeilkong-cutout.webp'].map(loadAsset));
+        document.body.style.setProperty('--campus-background','url("/assets/campus-spring.webp")');
+        left.src='/assets/jekongi-cutout.webp';right.src='/assets/jeilkong-cutout.webp';
+      }
+      await Promise.all([left.decode(),right.decode()]);
+      window.jeilBoot.sceneResolve();
+    }catch(e){window.jeilBoot.sceneReject(e);}
+  }
+  start();
 })();

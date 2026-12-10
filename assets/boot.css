@@ -1,0 +1,19 @@
+.boot-screen { position:fixed; inset:0; z-index:100; display:grid; place-items:center; padding:24px; color:#414368; background:radial-gradient(ellipse at 20% 20%,#f2edff,transparent 60%),radial-gradient(ellipse at 85% 80%,#edf3ff,transparent 55%),#fffdf8; text-align:center; }
+.boot-screen[hidden] { display:none; }
+.boot-content { width:min(100%,420px); }
+.boot-kicker { font-size:12px; letter-spacing:.23em; color:#8583a5; margin:30px 0 14px; }
+.boot-title { font-size:clamp(24px,5vw,31px); font-weight:650; letter-spacing:-.04em; margin:0 0 16px; line-height:1.45; }
+.boot-status { font-size:14px; line-height:1.8; color:#77768d; min-height:3.6em; margin:0; }
+.boot-symbol { position:relative; width:90px; height:90px; margin:auto; display:grid; place-items:center; }
+.boot-symbol::before { content:''; position:absolute; inset:0; border:1.5px solid #e0daf4; border-top:2px solid #8793d6; border-right:2px solid #e6bc55; border-radius:50%; animation:boot-orbit 2.5s linear infinite; }
+.boot-symbol svg { width:38px; height:38px; color:#8589c6; }
+.boot-dots { display:flex; justify-content:center; gap:7px; margin:25px 0 0; }
+.boot-dots span { width:5px; height:5px; border-radius:50%; background:#8998db; animation:boot-pulse 1.4s ease-in-out infinite; }
+.boot-dots span:nth-child(2) { animation-delay:.2s; background:#c8b7e7; }
+.boot-dots span:nth-child(3) { animation-delay:.4s; background:#e7c565; }
+#bootRetry { margin-top:20px; border:1px solid #d9d4ed; background:#fffafc; border-radius:24px; padding:12px 25px; color:#545982; min-height:44px; }
+.boot-failed .boot-dots { visibility:hidden; }
+.boot-failed .boot-symbol::before { animation:none; }
+@keyframes boot-orbit { to { transform:rotate(360deg); } }
+@keyframes boot-pulse { 0%,80%,100%{opacity:.35}40%{opacity:1} }
+@media(prefers-reduced-motion:reduce) { .boot-symbol::before,.boot-dots span { animation:none; } }
