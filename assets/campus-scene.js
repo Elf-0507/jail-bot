@@ -6,6 +6,7 @@
   const left = document.querySelector('.mascot-left img');
   const right = document.querySelector('.mascot-right img');
   const summary = document.getElementById('weatherSummary');
+  const headerMenus = [...document.querySelectorAll('.header-menu')];
   const settings = document.getElementById('sceneSettings');
   const resetSettings = document.getElementById('resetSceneSettings');
   const settingsStatus = document.getElementById('sceneSettingsStatus');
@@ -178,14 +179,18 @@
     void updateSettings();
   });
   document.addEventListener('pointerdown', event => {
-    if (settings.open && !settings.contains(event.target)) settings.open = false;
-  });
-  settings.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && settings.open) {
-      settings.open = false;
-      settings.querySelector('summary').focus();
+    for (const menu of headerMenus) {
+      if (menu.open && !menu.contains(event.target)) menu.open = false;
     }
   });
+  for (const menu of headerMenus) {
+    menu.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && menu.open) {
+        menu.open = false;
+        menu.querySelector('summary').focus();
+      }
+    });
+  }
   syncSettings();
 
   class RainScene {

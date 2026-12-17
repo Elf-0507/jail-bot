@@ -9,10 +9,10 @@
 <style>body.is-loading{background:#fffdf8!important}body.is-loading .stage,body.is-loading #weatherRain,body.is-loading #weatherWater{visibility:hidden}</style>
 <link rel="stylesheet" href="/assets/boot.css">
 <link rel="stylesheet" href="/assets/chat-campus.css?v=winter-poses">
-<link rel="stylesheet" href="/assets/campus-scene.css?v=scene-settings">
+<link rel="stylesheet" href="/assets/campus-scene.css?v=service-links">
 <script src="/assets/backend.js"></script>
 <script src="/assets/boot.js" defer></script>
-<script src="/assets/campus-scene.js?v=scene-settings" defer></script>
+<script src="/assets/campus-scene.js?v=service-links" defer></script>
 <script src="/assets/chat-viewport.js" defer></script>
 </head>
 <body class="is-loading">
@@ -36,7 +36,16 @@
 <section class="chat-panel" aria-label="학교생활 대화">
 <header class="panel-header">
 <p class="campus-weather" id="weatherSummary">학교의 하루</p>
-<details class="scene-settings" id="sceneSettings">
+<div class="header-actions">
+<details class="header-menu quick-links" name="campus-header-menu">
+<summary>바로가기</summary>
+<nav class="quick-links-panel" aria-label="제일 서비스 바로가기">
+<a href="https://jeilplay.kro.kr/" target="_blank" rel="noopener noreferrer">제일플레이</a>
+<a href="https://jeiltime.kro.kr/" target="_blank" rel="noopener noreferrer">제일타임</a>
+<a href="https://school-planner-elf0507.mykim1005070.chatgpt.site/" target="_blank" rel="noopener noreferrer">제일플레너</a>
+</nav>
+</details>
+<details class="header-menu" id="sceneSettings" name="campus-header-menu">
 <summary>장면 설정</summary>
 <div class="scene-settings-panel">
 <label for="sceneOutfit">복장</label>
@@ -59,6 +68,7 @@
 <p class="scene-settings-status" id="sceneSettingsStatus" role="status"></p>
 </div>
 </details>
+</div>
 </header>
 <div class="chat-messages" id="chatMessages" role="log" aria-label="대화 내용" aria-live="polite" aria-relevant="additions"></div>
 <form class="composer" id="chatForm">
