@@ -6,14 +6,30 @@
   const left = document.querySelector('.mascot-left img');
   const right = document.querySelector('.mascot-right img');
   const summary = document.getElementById('weatherSummary');
+  const settings = document.getElementById('sceneSettings');
+  const resetSettings = document.getElementById('resetSceneSettings');
+  const settingsStatus = document.getElementById('sceneSettingsStatus');
+  const controls = [...settings.querySelectorAll('select')];
+  const settingsKey = 'jeilbot-scene-settings';
   const winterPoses = ['greeting', 'playful', 'cocoa', 'aha'].map(pose => ({
     jekongi: `/assets/mascots/winter-poses/jekongi-${pose}.webp`,
     jeilkong: `/assets/mascots/winter-poses/jeilkong-${pose}.webp`,
   }));
-  let current, timer, requestRunning = false, generation = 0;
+  let baseScene, current, timer, requestRunning = false, generation = 0, settingsRevision = 0;
   let poseIndex = 0, posePending = false;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const motion = localStorage.getItem('campus-motion') !== 'off';
+  let motion = true;
+  let storedSettings;
+  try {
+    motion = localStorage.getItem('campus-motion') !== 'off';
+    storedSettings = JSON.parse(localStorage.getItem(settingsKey));
+  } catch (_) {
+    // A blocked or invalid stored preference should not prevent the scene from loading.
+  }
+  const preferences = Object.fromEntries(controls.map(control => {
+    const value = storedSettings?.[control.name];
+    return [control.name, [...control.options].some(option => option.value === value) ? value : 'auto'];
+  }));
 
   function koreaClock() {
     const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {timeZone:'Asia/Seoul', month:'numeric', hour:'numeric', hourCycle:'h23'}).formatToParts(new Date()).map(p => [p.type,p.value]));
@@ -21,12 +37,12 @@
     return {season: month >= 3 && month <= 5 ? 'spring' : month <= 8 && month >= 6 ? 'summer' : month >= 9 && month <= 11 ? 'autumn' : 'winter',
       phase: hour < 6 || hour >= 20 ? 'night' : hour < 11 ? 'morning' : hour < 17 ? 'day' : 'evening'};
   }
-  function localScene(season, phase, condition='unknown') {
+  function localScene(season, phase, condition='unknown', outfit=season) {
     const umbrella = ['rain','sleet','snow'].includes(condition);
     const weather = ['rain','sleet'].includes(condition) ? 'rain' : ['cloudy','snow'].includes(condition) ? 'cloudy' : 'clear';
     return {season,phase,condition,umbrella,weather_status:'unavailable',precipitation:condition==='snow'?'snow':umbrella?'rain':'none',
       background:`/assets/scenes/${season}-${phase}-${weather}.webp`,
-      mascots:Object.fromEntries(['jekongi','jeilkong'].map(n=>[n,`/assets/mascots/${n}-${season}-${umbrella?'umbrella':'normal'}.webp`]))};
+      mascots:Object.fromEntries(['jekongi','jeilkong'].map(n=>[n,`/assets/mascots/${n}-${outfit}-${umbrella?'umbrella':'normal'}.webp`]))};
   }
   function allowedScene(s) {
     return s && Object.hasOwn(seasons,s.season) && Object.hasOwn(phases,s.phase) && Object.hasOwn(conditions,s.condition)
@@ -49,7 +65,7 @@
   }
 
   function showsWinterPoses(scene) {
-    return scene?.season === 'winter' && !scene.umbrella;
+    return scene?.season === 'winter' && !scene.umbrella && !scene.manualScene;
   }
 
   function showMascots(mascots) {
@@ -83,7 +99,8 @@
   async function applyScene(s) {
     if (!allowedScene(s)) return;
     const revision = ++generation;
-    const changed = !current || current.background!==s.background || current.mascots.jeilkong!==s.mascots.jeilkong;
+    const changed = !current || current.background!==s.background
+      || current.mascots.jeilkong!==s.mascots.jeilkong || showsWinterPoses(current)!==showsWinterPoses(s);
     if(changed) {
       const useWinterPoses = showsWinterPoses(s);
       let mascots = useWinterPoses ? winterPoses[poseIndex] : s.mascots;
@@ -103,14 +120,73 @@
     current=s;
     document.body.dataset.condition=s.condition;
     const temp=Number.isFinite(s.temperature)?` · ${Math.round(s.temperature)}°`:'';
-    summary.textContent=`${seasons[s.season]} · ${phases[s.phase]}${temp}`;
-    summary.title = s.weather_status === 'unavailable'
+    const shownWeather = s.manualScene && s.condition !== 'unknown' ? ` · ${conditions[s.condition]}` : '';
+    summary.textContent=`${seasons[s.season]} · ${phases[s.phase]}${shownWeather}${temp}`;
+    summary.title = s.manualScene ? '직접 설정한 장면' : s.weather_status === 'unavailable'
       ? '마산제일고 기준 계절과 시간'
       : `마산제일고 인근 · ${conditions[s.condition]} · 기상청`;
     rain.setWeather(s.precipitation);
     requestAnimationFrame(()=>rain.measure());
     return true;
   }
+
+  function renderScene() {
+    if (!baseScene) return;
+    const customBackdrop = ['season', 'phase', 'condition'].some(key => preferences[key] !== 'auto');
+    const manualScene = customBackdrop || preferences.outfit !== 'auto';
+    if (!manualScene) return applyScene(baseScene);
+    const season = preferences.season === 'auto' ? baseScene.season : preferences.season;
+    const phase = preferences.phase === 'auto' ? baseScene.phase : preferences.phase;
+    const condition = preferences.condition === 'auto' ? baseScene.condition : preferences.condition;
+    const outfit = preferences.outfit === 'auto' ? season : preferences.outfit;
+    return applyScene({
+      ...baseScene, ...localScene(season, phase, condition, outfit), manualScene,
+      temperature: customBackdrop ? null : baseScene.temperature,
+    });
+  }
+
+  function acceptScene(scene) {
+    if (!allowedScene(scene)) return;
+    baseScene = scene;
+    return renderScene();
+  }
+
+  function syncSettings() {
+    for (const control of controls) control.value = preferences[control.name];
+    resetSettings.disabled = Object.values(preferences).every(value => value === 'auto');
+  }
+
+  async function updateSettings() {
+    const revision = ++settingsRevision;
+    syncSettings();
+    try { localStorage.setItem(settingsKey, JSON.stringify(preferences)); }
+    catch (_) { /* The selected scene still works for this visit. */ }
+    settingsStatus.textContent = '장면을 불러오고 있어요…';
+    const result = await renderScene();
+    if (revision === settingsRevision) {
+      settingsStatus.textContent = result === false ? '장면을 불러오지 못했어요. 다시 골라 주세요.' : '';
+    }
+  }
+
+  settings.addEventListener('change', event => {
+    if (!controls.includes(event.target)) return;
+    preferences[event.target.name] = event.target.value;
+    void updateSettings();
+  });
+  resetSettings.addEventListener('click', () => {
+    for (const control of controls) preferences[control.name] = 'auto';
+    void updateSettings();
+  });
+  document.addEventListener('pointerdown', event => {
+    if (settings.open && !settings.contains(event.target)) settings.open = false;
+  });
+  settings.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && settings.open) {
+      settings.open = false;
+      settings.querySelector('summary').focus();
+    }
+  });
+  syncSettings();
 
   class RainScene {
     constructor() {
@@ -226,27 +302,27 @@
     }
   }
   const rain=new RainScene();
-  // Preview controls are intentionally restricted to local development hosts.
+  // URL previews are only for local development; the panel stores its own preferences.
   const preview=['localhost','127.0.0.1'].includes(location.hostname)?new URLSearchParams(location.search).get('scene-preview'):null;
 
   async function refresh(){
     if(requestRunning||document.hidden)return;requestRunning=true;
     const abort=new AbortController(),deadline=setTimeout(()=>abort.abort(),12000);
-    try{const response=await fetch(window.jeilApi('/api/campus-scene'),{signal:abort.signal,cache:'no-store'});if(response.ok)return await applyScene(await response.json());}
-    catch(_){if(!current||current.condition==='unknown'||!current.fetched_at||Date.now()-Date.parse(current.fetched_at)>7200000){const c=koreaClock();return await applyScene(localScene(c.season,c.phase));}}
+    try{const response=await fetch(window.jeilApi('/api/campus-scene'),{signal:abort.signal,cache:'no-store'});if(response.ok)return await acceptScene(await response.json());}
+    catch(_){if(!baseScene||baseScene.condition==='unknown'||!baseScene.fetched_at||Date.now()-Date.parse(baseScene.fetched_at)>7200000){const c=koreaClock();return await acceptScene(localScene(c.season,c.phase));}}
     finally{clearTimeout(deadline);requestRunning=false;clearTimeout(timer);timer=setTimeout(refresh,300000);}
   }
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!document.body.classList.contains('is-loading'))refresh();});
-  window.addEventListener('campus-weather-checked', event => { void applyScene(event.detail); });
+  window.addEventListener('campus-weather-checked', event => { void acceptScene(event.detail); });
   async function start(){
     try{
       await window.jeilBoot.serverReady;
       document.getElementById('bootStatus').textContent='풍경과 두 친구를 준비하고 있어요';
       if(preview){
         const [s,p,c]=preview.split(',');
-        if(Object.hasOwn(seasons,s)&&Object.hasOwn(phases,p)&&Object.hasOwn(conditions,c))await applyScene({...localScene(s,p,c),weather_status:'current',temperature:12});
+        if(Object.hasOwn(seasons,s)&&Object.hasOwn(phases,p)&&Object.hasOwn(conditions,c))await acceptScene({...localScene(s,p,c),weather_status:'current',temperature:12});
       }else await refresh();
-      if(!current){const c=koreaClock();await applyScene(localScene(c.season,c.phase));}
+      if(!current){const c=koreaClock();await acceptScene(localScene(c.season,c.phase));}
       if(!current){
         // An individual seasonal asset failure can still use the bundled originals.
         await Promise.all(['/assets/campus-spring.webp','/assets/jekongi-cutout.webp','/assets/jeilkong-cutout.webp'].map(loadAsset));

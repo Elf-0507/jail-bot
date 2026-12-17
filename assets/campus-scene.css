@@ -5,7 +5,35 @@ body::before { z-index: 0; }
 body.has-umbrella .mascot img { width: 100%; }
 .mascot { z-index: 1; }
 .chat-panel { position: relative; z-index: 2; }
-.campus-weather { margin: 0; font-size: 14px; }
+.panel-header { justify-content: space-between; gap: 10px; }
+.campus-weather { margin: 0; font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
+.scene-settings { flex: none; position: relative; z-index: 1; }
+.scene-settings summary {
+  display: block; list-style: none; cursor: pointer; white-space: nowrap;
+  border: 1px solid #d5cbee; border-radius: 14px; padding: 6px 11px;
+  background: #fbf9ff; color: #4c4471; font-size: 13px; font-weight: 600;
+}
+.scene-settings summary::-webkit-details-marker { display: none; }
+.scene-settings[open] summary { background: #eae3fb; border-color: #baa9e1; }
+.scene-settings-panel {
+  position: absolute; top: calc(100% + 8px); right: 0; width: min(240px, calc(100vw - 38px));
+  max-height: max(120px, calc(var(--app-height, 100dvh) - 100px)); overflow: auto;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 10px; align-items: center;
+  background: #fdfbff; border: 1px solid #cec1eb; border-radius: 14px; padding: 11px;
+  box-shadow: 0 8px 25px #3e2e6933; color: #41395b; font-size: 13px;
+}
+.scene-settings-panel label { font-weight: 600; }
+.scene-settings-panel select {
+  width: 100%; min-height: 30px; font: inherit; font-size: 16px; color: inherit;
+  border: 1px solid #d8cee9; border-radius: 7px; background: #fff; padding: 2px 5px;
+}
+.scene-settings-panel select:focus-visible { outline: 2px solid #8173c7; outline-offset: 1px; }
+.scene-reset {
+  grid-column: 1 / -1; justify-self: end; font: inherit; color: #564688;
+  border: 0; border-radius: 7px; padding: 5px 8px; background: #f1ecfb;
+}
+.scene-settings-status { grid-column: 1 / -1; margin: 0; color: #763b55; line-height: 1.35; }
+.scene-settings-status:empty { display: none; }
 .typing-indicator { align-items: center; }
 .typing-status { color: #544d76; font-size: 13px; margin-left: 6px; }
 .mascot::before {

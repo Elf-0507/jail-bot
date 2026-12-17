@@ -9,10 +9,10 @@
 <style>body.is-loading{background:#fffdf8!important}body.is-loading .stage,body.is-loading #weatherRain,body.is-loading #weatherWater{visibility:hidden}</style>
 <link rel="stylesheet" href="/assets/boot.css">
 <link rel="stylesheet" href="/assets/chat-campus.css?v=winter-poses">
-<link rel="stylesheet" href="/assets/campus-scene.css?v=mascot-chat">
+<link rel="stylesheet" href="/assets/campus-scene.css?v=scene-settings">
 <script src="/assets/backend.js"></script>
 <script src="/assets/boot.js" defer></script>
-<script src="/assets/campus-scene.js?v=mascot-chat" defer></script>
+<script src="/assets/campus-scene.js?v=scene-settings" defer></script>
 <script src="/assets/chat-viewport.js" defer></script>
 </head>
 <body class="is-loading">
@@ -36,6 +36,29 @@
 <section class="chat-panel" aria-label="학교생활 대화">
 <header class="panel-header">
 <p class="campus-weather" id="weatherSummary">학교의 하루</p>
+<details class="scene-settings" id="sceneSettings">
+<summary>장면 설정</summary>
+<div class="scene-settings-panel">
+<label for="sceneOutfit">복장</label>
+<select id="sceneOutfit" name="outfit">
+<option value="auto">계절에 맞춤</option><option value="spring">봄 복장</option><option value="summer">여름 복장</option><option value="autumn">가을 복장</option><option value="winter">겨울 복장</option>
+</select>
+<label for="sceneWeather">날씨</label>
+<select id="sceneWeather" name="condition">
+<option value="auto">학교 날씨</option><option value="clear">맑음</option><option value="cloudy">흐림</option><option value="rain">비</option><option value="sleet">비·눈</option><option value="snow">눈</option>
+</select>
+<label for="sceneTime">시간대</label>
+<select id="sceneTime" name="phase">
+<option value="auto">현재 시간대</option><option value="morning">아침</option><option value="day">낮</option><option value="evening">저녁</option><option value="night">밤</option>
+</select>
+<label for="sceneSeason">계절</label>
+<select id="sceneSeason" name="season">
+<option value="auto">현재 계절</option><option value="spring">봄</option><option value="summer">여름</option><option value="autumn">가을</option><option value="winter">겨울</option>
+</select>
+<button type="button" class="scene-reset" id="resetSceneSettings">모두 자동으로</button>
+<p class="scene-settings-status" id="sceneSettingsStatus" role="status"></p>
+</div>
+</details>
 </header>
 <div class="chat-messages" id="chatMessages" role="log" aria-label="대화 내용" aria-live="polite" aria-relevant="additions"></div>
 <form class="composer" id="chatForm">
