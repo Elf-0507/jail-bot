@@ -151,7 +151,22 @@ class SchoolKnowledge:
                 break
         return selected
 
-    def context(self, question):
-        sources = self.search(question)
+    def context(self, question, current=()):
+        archived = self.search(question)
+        sources = []
+        seen = set()
+        for doc in current:
+            if doc['url'] in seen:
+                continue
+            seen.add(doc['url'])
+            sources.append({
+                'title': doc['title'], 'url': doc['url'], 'published_date': doc.get('published_date', ''),
+                'text': doc.get('text', '게시글 제목만 확인됨. 자세한 내용은 원문 확인 필요.')[:3500],
+                'category': doc['category'], 'checked_at': doc['checked_at'], 'stale': doc['stale'],
+                'has_unread_media': bool(doc.get('has_unread_media') or doc.get('image_count') or doc.get('attachments')),
+            })
+        sources.extend(doc for doc in archived if doc['url'] not in seen)
+        sources = [dict(doc, number=i) for i, doc in enumerate(sources[:5], 1)]
         context = json.dumps({'collected_at': self.collected_at, 'sources': sources}, ensure_ascii=False)
-        return context, [{k: s[k] for k in ('number', 'title', 'url', 'published_date')} for s in sources]
+        return context, [{k: s[k] for k in ('number', 'title', 'url', 'published_date', 'checked_at', 'stale')
+                          if k in s} for s in sources]

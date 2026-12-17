@@ -32,7 +32,7 @@ def clean(text):
 
 def canonical(href, base=HOME):
     p = urlsplit(urljoin(base, href))
-    if p.hostname != urlsplit(ROOT).hostname or not p.path.startswith('/masanjeil-h/'):
+    if p.netloc != urlsplit(ROOT).netloc or not p.path.startswith('/masanjeil-h/'):
         return None
     if p.path.rsplit('/', 1)[-1] not in READ_PATHS:
         return None

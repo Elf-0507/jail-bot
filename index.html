@@ -82,7 +82,7 @@
         stage.classList.remove('rain-reaction');
     }
 
-    function appendMessage(text, sender, imageUrl, sources, updatedAt, isLive, citationSources = sources) {
+    function appendMessage(text, sender, imageUrl, sources, updatedAt, isLive, citationSources = sources, schoolCheckedAt) {
         const msgDiv = document.createElement('div');
         msgDiv.className = `message ${sender}`;
         const sourceNumbers = new Set(Array.isArray(citationSources) ? citationSources.map(source => Number(source.number)) : []);
@@ -117,12 +117,24 @@
                     
                     link.textContent = source.title;
                     details.appendChild(link);
+                    if (source.checked_at || source.published_date) {
+                        const dateLabel = document.createElement('div');
+                        dateLabel.className = 'source-time';
+                        dateLabel.textContent = [
+                            source.published_date ? '게시일 ' + source.published_date : '',
+                            source.checked_at ? '확인 ' + new Date(source.checked_at).toLocaleString('ko-KR', {timeZone:'Asia/Seoul'}) : '',
+                            source.stale ? '마지막 확인 자료' : ''
+                        ].filter(Boolean).join(' · ');
+                        details.appendChild(dateLabel);
+                    }
                 } catch (_) {}
             });
-            if (updatedAt) {
+            if (updatedAt || schoolCheckedAt) {
                 const note = document.createElement('div');
                 note.className = 'source-time';
-                note.textContent = isLive ? 'NEIS 조회 시각: ' + new Date(updatedAt).toLocaleString('ko-KR', {timeZone:'Asia/Seoul'}) : '자료 수집일: ' + updatedAt.slice(0, 10);
+                note.textContent = isLive || schoolCheckedAt
+                    ? '확인 시각 ' + new Date(schoolCheckedAt || updatedAt).toLocaleString('ko-KR', {timeZone:'Asia/Seoul'})
+                    : '기존 자료 수집일 ' + updatedAt.slice(0, 10);
                 details.appendChild(note);
             }
             msgDiv.appendChild(details);
@@ -199,7 +211,7 @@
                 const sources = Array.isArray(data.sources) ? data.sources : [];
                 const showSources = last ? sources : [];
                 displayed.push(appendMessage(opening + turn.text, 'bot', last ? data.image_url : null,
-                    showSources, data.live_fetched_at || data.knowledge_updated_at, Boolean(data.live_fetched_at), sources));
+                    showSources, data.live_fetched_at || data.knowledge_updated_at, Boolean(data.live_fetched_at), sources, data.school_checked_at));
             }
             if (response.ok && reply && displayed.some(Boolean)) {
                 activeSpeaker = turns.at(-1).speaker;

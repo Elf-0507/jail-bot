@@ -67,6 +67,8 @@ class NeisLive:
         fmt = lambda day: day.strftime('%Y%m%d')
         if service == 'mealServiceDietInfo':
             params.update(MLSV_FROM_YMD=fmt(start), MLSV_TO_YMD=fmt(end))
+        elif service == 'SchoolSchedule':
+            params.update(AA_FROM_YMD=fmt(start), AA_TO_YMD=fmt(end))
         else:
             params.update(TI_FROM_YMD=fmt(start), TI_TO_YMD=fmt(end), GRADE=grade, CLASS_NM=classroom)
         try:

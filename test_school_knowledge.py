@@ -82,7 +82,9 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_chat_passes_context_and_only_returns_cited_sources(self):
         import app as bot
-        with patch.object(bot, 'school_knowledge', self.knowledge), patch.object(bot.model, 'generate_content') as generate:
+        with patch.object(bot, 'school_knowledge', self.knowledge), \
+             patch.object(bot.school_live, 'recent', return_value=([], [])), \
+             patch.object(bot.model, 'generate_content') as generate:
             generate.return_value = SimpleNamespace(text='제일콩이 찾아봤어요오~ 청강학사는 학교 기숙사예요! [1]')
             response = bot.app.test_client().post('/chat', json={'message': '기숙사 알려줘'})
         self.assertEqual(response.status_code, 200)
@@ -101,7 +103,9 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_school_image_question_is_not_image_generation(self):
         import app as bot
-        with patch.object(bot, 'school_knowledge', self.knowledge), patch.object(bot.model, 'generate_content') as generate:
+        with patch.object(bot, 'school_knowledge', self.knowledge), \
+             patch.object(bot.school_live, 'recent', return_value=([], [])), \
+             patch.object(bot.model, 'generate_content') as generate:
             generate.return_value = SimpleNamespace(text='학교상징 원문을 확인해 주세요오~!')
             response = bot.app.test_client().post('/chat', json={'message': '학교상징 그림의 의미가 뭐야?'})
         self.assertNotIn('image_url', response.json)
