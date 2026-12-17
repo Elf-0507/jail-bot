@@ -72,3 +72,17 @@ class SchoolLiveTests(unittest.TestCase):
         self.assertEqual(data['speaker'], 'jekongi')
         neis.assert_not_called()
         gemini.assert_not_called()
+
+    def test_current_dormitory_guide_precedes_old_board_posts(self):
+        question = '청강학사에 면학실이 있나요?'
+        (guide, guide_url), (board, board_url) = self.school.sections_for(question)
+        checked = '2026-12-17T12:00:00+09:00'
+        fresh_page = {'title': guide, 'url': guide_url, 'category': guide, 'published_date': '', 'text': '면학실 2실'}
+        old_post = {'title': '청강학사 면학실 안내', 'url': board_url, 'category': board, 'published_date': '2023-02-02'}
+        with patch.object(self.school, '_check_public'), \
+             patch.object(self.school, '_section', side_effect=lambda name, _: (
+                 [fresh_page] if name == guide else [old_post], checked, False
+             )):
+            docs, _ = self.school.recent(question)
+        self.assertEqual(docs[0]['url'], guide_url)
+        self.assertIn('면학실', docs[0]['text'])

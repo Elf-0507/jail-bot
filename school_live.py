@@ -367,7 +367,9 @@ class SchoolLive:
                 items, checked, stale = result
                 docs.extend(dict(item, checked_at=checked, stale=stale) for item in items)
         query = set(terms(re.sub(r'최신|최근|알려줘|찾아줘|보여줘|있어|게시글|링크|제콩이|제일콩', '', question)))
+        primary_url = sections[0][1]
         docs.sort(key=lambda doc: (
+            doc['url'] == primary_url and bool(doc.get('text')) and not doc['stale'],
             bool(re.search(r'변경|정정|수정', doc['title'])) and bool(re.search(r'변경|정정|수정', question)),
             len(query.intersection(terms(doc['title'] + ' ' + doc['category']))),
             doc['published_date'],
@@ -416,6 +418,8 @@ class SchoolLive:
                         'sources': [{'number': 1, 'title': primary, 'url': primary_url}],
                         'school_checked_at': popup['checked_at']}
         candidates = [doc for doc in docs if doc['category'] == primary] or docs
+        if newest and re.search(r'공지|게시글', question) and not any(doc['published_date'] for doc in candidates):
+            candidates = docs
         posts = [doc for doc in candidates if doc['published_date']]
         if newest or simple_board:
             posts.sort(key=lambda doc: doc['published_date'], reverse=True)
