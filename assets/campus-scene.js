@@ -237,6 +237,7 @@
     finally{clearTimeout(deadline);requestRunning=false;clearTimeout(timer);timer=setTimeout(refresh,300000);}
   }
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!document.body.classList.contains('is-loading'))refresh();});
+  window.addEventListener('campus-weather-checked', event => { void applyScene(event.detail); });
   async function start(){
     try{
       await window.jeilBoot.serverReady;

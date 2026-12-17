@@ -6,6 +6,27 @@ body.has-umbrella .mascot img { width: 100%; }
 .mascot { z-index: 1; }
 .chat-panel { position: relative; z-index: 2; }
 .campus-weather { margin: 0; font-size: 14px; }
+.typing-indicator { align-items: center; }
+.typing-status { color: #544d76; font-size: 13px; margin-left: 6px; }
+.mascot::before {
+  content: "";
+  position: absolute;
+  inset: 8% 0 5%;
+  z-index: -1;
+  opacity: 0;
+  background: radial-gradient(ellipse, #fff6bfa6 0, #dfdbff79 38%, transparent 70%);
+  transition: opacity .24s ease;
+}
+.stage[data-speaking="jekongi"] .mascot-left::before,
+.stage[data-speaking="jeilkong"] .mascot-right::before { opacity: 1; }
+.stage.rain-reaction[data-speaking="jekongi"] .mascot-left::before,
+.stage.rain-reaction[data-speaking="jeilkong"] .mascot-right::before {
+  inset: 0 0 5%;
+  background: radial-gradient(ellipse at 50% 20%, #fff5c9e8, #c8e4ff92 26%, transparent 63%);
+}
+body.keyboard-open .stage[data-speaking="jekongi"] .chat-panel { border-left-color: #8675cb; }
+body.keyboard-open .stage[data-speaking="jeilkong"] .chat-panel { border-right-color: #8675cb; }
+@media (prefers-reduced-motion: reduce) { .mascot::before { transition: none; } }
 body[data-phase='night'] .chat-panel { background: #f3f2ffde; border-color: #aaafe0; }
 body[data-phase='night'] .mascot img { filter: brightness(.84) saturate(.87); }
 body[data-phase='evening'] .mascot img { filter: sepia(.06) saturate(.94); }

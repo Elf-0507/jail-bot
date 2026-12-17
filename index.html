@@ -9,10 +9,10 @@
 <style>body.is-loading{background:#fffdf8!important}body.is-loading .stage,body.is-loading #weatherRain,body.is-loading #weatherWater{visibility:hidden}</style>
 <link rel="stylesheet" href="/assets/boot.css">
 <link rel="stylesheet" href="/assets/chat-campus.css?v=winter-poses">
-<link rel="stylesheet" href="/assets/campus-scene.css?v=winter-poses">
+<link rel="stylesheet" href="/assets/campus-scene.css?v=mascot-chat">
 <script src="/assets/backend.js"></script>
 <script src="/assets/boot.js" defer></script>
-<script src="/assets/campus-scene.js?v=winter-poses" defer></script>
+<script src="/assets/campus-scene.js?v=mascot-chat" defer></script>
 <script src="/assets/chat-viewport.js" defer></script>
 </head>
 <body class="is-loading">
@@ -49,14 +49,43 @@
 
     const chatMessages = document.getElementById('chatMessages');
     const chatInput = document.getElementById('chatInput');
+    const stage = document.querySelector('.stage');
+    const mascotNames = { jekongi: '제콩이', jeilkong: '제일콩' };
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const returnAfter = 10 * 60 * 1000;
     let pendingNeis = null;
     let previousExchange = null;
+    let activeSpeaker = null;
+    let lastReplyAt = 0;
+    let glowTimer;
     let isSending = false;
 
-    function appendMessage(text, sender, imageUrl, sources, updatedAt, isLive) {
+    function selectSpeakers(message) {
+        const callsJekongi = /(?:^|[\s,!?])제콩(?:이야|아|이|님)?(?=$|[\s,!?…~]|[랑와도한에])/u.test(message);
+        const callsJeilkong = /(?:^|[\s,!?])제일콩(?:이야|아|님)?(?=$|[\s,!?…~]|[이랑과도한에])/u.test(message);
+        const duet = (callsJekongi && callsJeilkong) ||
+            /둘(?:\s*다|이|\s*에게)|두\s*(?:명|친구)(?:에게|\s*다)?|각자\s*(?:답|말|설명)|퀴즈.{0,10}(?:내\s*(?:줘|봐|줄)|만들|하자|해\s*보)|^퀴즈\s*[?!.~]*$/u.test(message);
+        const speaker = callsJekongi !== callsJeilkong
+            ? (callsJekongi ? 'jekongi' : 'jeilkong')
+            : activeSpeaker || (Math.random() < 0.5 ? 'jekongi' : 'jeilkong');
+        return { speaker, duet };
+    }
+
+    function highlight(speaker, rain = false) {
+        clearTimeout(glowTimer);
+        stage.dataset.speaking = speaker;
+        stage.classList.toggle('rain-reaction', rain);
+    }
+
+    function clearHighlight() {
+        delete stage.dataset.speaking;
+        stage.classList.remove('rain-reaction');
+    }
+
+    function appendMessage(text, sender, imageUrl, sources, updatedAt, isLive, citationSources = sources) {
         const msgDiv = document.createElement('div');
         msgDiv.className = `message ${sender}`;
-        const sourceNumbers = new Set(Array.isArray(sources) ? sources.map(source => Number(source.number)) : []);
+        const sourceNumbers = new Set(Array.isArray(citationSources) ? citationSources.map(source => Number(source.number)) : []);
         const displayText = sender === 'bot'
             ? text.replace(/[ \t]*\[(\d+)\]/g, (marker, number) => sourceNumbers.has(Number(number)) ? '' : marker).trim()
             : text;
@@ -80,7 +109,7 @@
             sources.forEach(source => {
                 try {
                     const url = new URL(source.url);
-                    if (url.protocol !== 'https:' || !['masanjeil-h.gne.go.kr', 'open.neis.go.kr'].includes(url.hostname)) return;
+                    if (url.protocol !== 'https:' || !['masanjeil-h.gne.go.kr', 'open.neis.go.kr', 'www.data.go.kr'].includes(url.hostname)) return;
                     const link = document.createElement('a');
                     link.href = url.href;
                     link.target = '_blank';
@@ -103,11 +132,16 @@
         return displayText;
     }
 
-    function showTypingIndicator() {
+    function showTypingIndicator(speaker, duet) {
         const typingDiv = document.createElement('div');
         typingDiv.className = 'typing-indicator';
         typingDiv.id = 'typingIndicator';
         typingDiv.innerHTML = '<div class="dot"></div><div class="dot"></div><div class="dot"></div>';
+        const status = document.createElement('span');
+        status.className = 'typing-status';
+        const name = speaker === 'jekongi' ? '제콩이가' : '제일콩이';
+        status.textContent = duet ? '두 친구가 답을 준비하고 있어요…' : `${name} 답을 준비하고 있어요…`;
+        typingDiv.appendChild(status);
         chatMessages.appendChild(typingDiv);
         chatMessages.scrollTop = chatMessages.scrollHeight;
     }
@@ -122,34 +156,64 @@
     async function sendMessage() {
         const message = chatInput.value.trim();
         if (!message || isSending) return;
+        const { speaker, duet } = selectSpeakers(message);
+        const firstReply = !lastReplyAt;
+        const returning = !firstReply && Date.now() - lastReplyAt >= returnAfter;
         setBusy(true);
         
         appendMessage(message, 'user');
         chatInput.value = '';
 
-        showTypingIndicator();
+        highlight(speaker);
+        showTypingIndicator(speaker, duet);
 
         try {
             const response = await fetch(window.jeilApi('/chat'), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ message, neis_context: pendingNeis, previous_exchange: previousExchange })
+                body: JSON.stringify({ message, speaker, duet, neis_context: pendingNeis, previous_exchange: previousExchange })
             });
             const data = await response.json();
             pendingNeis = data.pending_neis || null;
             removeTypingIndicator();
             const reply = typeof data.reply === 'string' ? data.reply.trim() : '';
-            const displayText = appendMessage(reply || "어, 어라라?! 답변을 가져오지 못했어요오…! 다시 한 번 톡 보내주세요 🎀", 'bot', data.image_url, data.sources, data.live_fetched_at || data.knowledge_updated_at, Boolean(data.live_fetched_at));
-            if (response.ok && reply && displayText) {
+            const turns = Array.isArray(data.turns) && data.turns.length === 2 &&
+                data.turns.every(turn => turn && Object.hasOwn(mascotNames, turn.speaker) && typeof turn.text === 'string')
+                ? data.turns
+                : [{ speaker: Object.hasOwn(mascotNames, data.speaker) ? data.speaker : speaker,
+                     text: reply || "어, 어라라?! 답변을 가져오지 못했어요오…! 다시 한 번 톡 보내주세요 🎀" }];
+            if (data.campus_scene) window.dispatchEvent(new CustomEvent('campus-weather-checked', { detail: data.campus_scene }));
+            if (data.kind === 'introduction' && document.body.classList.contains('keyboard-open')) {
+                chatInput.blur();
+                if (!reducedMotion.matches) await new Promise(resolve => setTimeout(resolve, 240));
+            }
+            const displayed = [];
+            for (const [index, turn] of turns.entries()) {
+                if (index && !reducedMotion.matches) await new Promise(resolve => setTimeout(resolve, 650));
+                highlight(turn.speaker, data.rain_reaction === true);
+                const opening = !index && response.ok && reply && data.kind !== 'introduction'
+                    ? (firstReply ? `빼꼼! ${mascotNames[turn.speaker]}예요오~!\n\n`
+                       : returning ? '앗, 다시 오셨네요오~!\n\n' : '')
+                    : '';
+                const last = index === turns.length - 1;
+                const sources = Array.isArray(data.sources) ? data.sources : [];
+                const showSources = last ? sources : [];
+                displayed.push(appendMessage(opening + turn.text, 'bot', last ? data.image_url : null,
+                    showSources, data.live_fetched_at || data.knowledge_updated_at, Boolean(data.live_fetched_at), sources));
+            }
+            if (response.ok && reply && displayed.some(Boolean)) {
+                activeSpeaker = turns.at(-1).speaker;
+                lastReplyAt = Date.now();
                 previousExchange = {
                     question: Array.from(message).slice(0, 400).join(''),
-                    reply: Array.from(displayText).slice(0, 800).join('')
+                    reply: Array.from(displayed.join('\n\n')).slice(0, 800).join('')
                 };
             }
         } catch (error) {
             removeTypingIndicator();
             appendMessage("에에엣, 서버 연결이 삐끗했어요오…! 쪼끔 뒤에 다시 톡 보내주세요 🎀", 'bot');
         } finally {
+            glowTimer = setTimeout(clearHighlight, 1700);
             setBusy(false);
         }
     }
