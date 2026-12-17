@@ -6,11 +6,14 @@
   const left = document.querySelector('.mascot-left img');
   const right = document.querySelector('.mascot-right img');
   const summary = document.getElementById('weatherSummary');
-  const description = document.getElementById('weatherDescription');
-  const timestamp = document.getElementById('weatherTimestamp');
+  const winterPoses = ['greeting', 'playful', 'cocoa', 'aha'].map(pose => ({
+    jekongi: `/assets/mascots/winter-poses/jekongi-${pose}.webp`,
+    jeilkong: `/assets/mascots/winter-poses/jeilkong-${pose}.webp`,
+  }));
   let current, timer, requestRunning = false, generation = 0;
+  let poseIndex = 0, posePending = false;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  let motion = localStorage.getItem('campus-motion') !== 'off';
+  const motion = localStorage.getItem('campus-motion') !== 'off';
 
   function koreaClock() {
     const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {timeZone:'Asia/Seoul', month:'numeric', hour:'numeric', hourCycle:'h23'}).formatToParts(new Date()).map(p => [p.type,p.value]));
@@ -44,16 +47,56 @@
     if (assetCache.size>12) assetCache.delete(assetCache.keys().next().value);
     return task;
   }
+
+  function showsWinterPoses(scene) {
+    return scene?.season === 'winter' && !scene.umbrella;
+  }
+
+  function showMascots(mascots) {
+    left.src = mascots.jekongi;
+    right.src = mascots.jeilkong;
+  }
+
+  function loadMascots(mascots) {
+    return Promise.all([loadAsset(mascots.jekongi), loadAsset(mascots.jeilkong)]);
+  }
+
+  async function advanceWinterPose() {
+    if (document.hidden || posePending || !showsWinterPoses(current)) return;
+    const scene = current;
+    const revision = generation;
+    const nextIndex = (poseIndex + 1) % winterPoses.length;
+    const mascots = winterPoses[nextIndex];
+    posePending = true;
+    try {
+      await loadMascots(mascots);
+      if (document.hidden || current !== scene || generation !== revision) return;
+      showMascots(mascots);
+      poseIndex = nextIndex;
+    } catch (_) {
+      // Keep the current pair visible if a pose image cannot load.
+    } finally {
+      posePending = false;
+    }
+  }
+
   async function applyScene(s) {
     if (!allowedScene(s)) return;
     const revision = ++generation;
     const changed = !current || current.background!==s.background || current.mascots.jeilkong!==s.mascots.jeilkong;
     if(changed) {
-      try { await Promise.all([s.background,s.mascots.jekongi,s.mascots.jeilkong].map(loadAsset)); }
+      const useWinterPoses = showsWinterPoses(s);
+      let mascots = useWinterPoses ? winterPoses[poseIndex] : s.mascots;
+      const mascotReady = loadMascots(mascots).catch(error => {
+        if (!useWinterPoses) throw error;
+        mascots = s.mascots;
+        return loadMascots(mascots);
+      });
+      try { await Promise.all([loadAsset(s.background), mascotReady]); }
       catch (_) { return false; }
       if(revision!==generation) return;
       document.body.style.setProperty('--campus-background',`url("${s.background}")`);
-      left.src=s.mascots.jekongi;right.src=s.mascots.jeilkong;
+      showMascots(mascots);
       document.body.classList.toggle('has-umbrella',s.umbrella);
       document.body.dataset.phase=s.phase;
     }
@@ -61,11 +104,9 @@
     document.body.dataset.condition=s.condition;
     const temp=Number.isFinite(s.temperature)?` · ${Math.round(s.temperature)}°`:'';
     summary.textContent=`${seasons[s.season]} · ${phases[s.phase]}${temp}`;
-    description.textContent=s.weather_status==='unavailable'
-      ? '학교 기준 계절과 시간의 풍경이에요. 날씨 정보를 확인하지 못해 비 효과는 표시하지 않아요.'
-      : `마산제일고 인근 · ${conditions[s.condition]}${temp}${s.weather_status==='cached'?' · 최근 조회 자료를 표시하고 있어요.':''}`;
-    timestamp.textContent=s.observed_at ? `기상 자료 기준: ${new Date(s.observed_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}` : '';
-    if(s.sunrise&&s.sunset) timestamp.textContent+=` · 일출 약 ${s.sunrise} / 일몰 약 ${s.sunset}`;
+    summary.title = s.weather_status === 'unavailable'
+      ? '마산제일고 기준 계절과 시간'
+      : `마산제일고 인근 · ${conditions[s.condition]} · 기상청`;
     rain.setWeather(s.precipitation);
     requestAnimationFrame(()=>rain.measure());
     return true;
@@ -185,10 +226,6 @@
     }
   }
   const rain=new RainScene();
-  const motionButton=document.getElementById('weatherMotion');
-  function motionLabel(){const enabled=motion&&!reducedMotion.matches;motionButton.textContent=enabled?'움직임 끄기':'움직임 켜기';motionButton.setAttribute('aria-pressed',String(enabled));}
-  motionButton.addEventListener('click',()=>{motion=!motion;localStorage.setItem('campus-motion',motion?'on':'off');motionLabel();rain.sync();});
-  reducedMotion.addEventListener('change',motionLabel);motionLabel();
   // Preview controls are intentionally restricted to local development hosts.
   const preview=['localhost','127.0.0.1'].includes(location.hostname)?new URLSearchParams(location.search).get('scene-preview'):null;
 
@@ -217,6 +254,10 @@
       }
       await Promise.all([left.decode(),right.decode()]);
       window.jeilBoot.sceneResolve();
+      if (showsWinterPoses(current)) {
+        void Promise.allSettled(winterPoses.map(loadMascots));
+      }
+      setInterval(advanceWinterPose, 7000);
     }catch(e){window.jeilBoot.sceneReject(e);}
   }
   start();

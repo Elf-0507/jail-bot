@@ -8,11 +8,11 @@
 <title>제일콩·제콩이와 함께</title>
 <style>body.is-loading{background:#fffdf8!important}body.is-loading .stage,body.is-loading #weatherRain,body.is-loading #weatherWater{visibility:hidden}</style>
 <link rel="stylesheet" href="/assets/boot.css">
-<link rel="stylesheet" href="/assets/chat-campus.css">
-<link rel="stylesheet" href="/assets/campus-scene.css">
+<link rel="stylesheet" href="/assets/chat-campus.css?v=winter-poses">
+<link rel="stylesheet" href="/assets/campus-scene.css?v=winter-poses">
 <script src="/assets/backend.js"></script>
 <script src="/assets/boot.js" defer></script>
-<script src="/assets/campus-scene.js" defer></script>
+<script src="/assets/campus-scene.js?v=winter-poses" defer></script>
 <script src="/assets/chat-viewport.js" defer></script>
 </head>
 <body class="is-loading">
@@ -29,19 +29,16 @@
 <canvas id="weatherRain" aria-hidden="true"></canvas>
 <canvas id="weatherWater" aria-hidden="true"></canvas>
 <svg class="svg-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
-<symbol id="i-edit" viewBox="0 0 24 24"><path d="m15 4 5 5M4 20l5-1L21 7a2 2 0 0 0-5-5L4 14l-1 6h17"/></symbol>
-<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
 <symbol id="i-send" viewBox="0 0 24 24"><path d="m21 3-7 18-4-8-8-4 19-6ZM10 13 21 3"/></symbol>
 </defs></svg>
 <main class="stage" inert aria-hidden="true">
 <figure class="mascot mascot-left"><img src="/assets/jekongi-cutout.webp" alt="보라색 단발 머리 제콩이" width="1024" height="1536" fetchpriority="high"></figure>
 <section class="chat-panel" aria-label="학교생활 대화">
 <header class="panel-header">
-<details class="campus-weather" id="campusWeather"><summary id="weatherSummary">학교의 하루</summary><div class="weather-info"><p id="weatherDescription">학교 기준 계절과 시간에 맞춘 풍경이에요.</p><p id="weatherTimestamp"></p><a href="https://www.data.go.kr/data/15084084/openapi.do" target="_blank" rel="noopener noreferrer">출처: 기상청 · 학교 인근 격자 관측·예보</a><button type="button" id="weatherMotion" aria-pressed="true">움직임 끄기</button></div></details>
-<button type="button" class="new-chat" data-reset><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg>새 대화</button></header>
+<p class="campus-weather" id="weatherSummary">학교의 하루</p>
+</header>
 <div class="chat-messages" id="chatMessages" role="log" aria-label="대화 내용" aria-live="polite" aria-relevant="additions"></div>
 <form class="composer" id="chatForm">
-<button type="button" class="composer-reset" data-reset aria-label="새 대화 시작" title="새 대화 시작"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
 <label class="input-wrap" for="chatInput"><span class="sr-only">메시지 입력</span><textarea class="chat-input" id="chatInput" rows="1" maxlength="8000" placeholder="메시지 입력" autocomplete="off" autocapitalize="sentences" inputmode="text" enterkeyhint="send" aria-label="메시지 입력"></textarea></label>
 <button type="submit" class="send-btn" id="sendButton" aria-label="메시지 보내기"><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button>
 </form>
@@ -151,7 +148,6 @@
 function setBusy(busy) {
     isSending = busy;
     document.getElementById('sendButton').disabled = busy;
-    document.querySelectorAll('[data-reset]').forEach(button => button.disabled = busy);
     chatInput.setAttribute('aria-busy', String(busy));
 }
 document.getElementById('chatForm').addEventListener('submit', event => {
@@ -163,13 +159,6 @@ chatInput.addEventListener('keydown', event => {
     if (event.isComposing || event.keyCode === 229) return;
     if (!event.shiftKey) { event.preventDefault(); sendMessage(); }
 });
-document.querySelectorAll('[data-reset]').forEach(button => button.addEventListener('click', () => {
-    if (isSending) return;
-    pendingNeis = null;
-    chatMessages.replaceChildren();
-    chatInput.value = '';
-    chatInput.focus({preventScroll: true});
-}));
 
 </script>
 </body>
