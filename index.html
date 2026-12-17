@@ -50,15 +50,17 @@
     const chatMessages = document.getElementById('chatMessages');
     const chatInput = document.getElementById('chatInput');
     let pendingNeis = null;
+    let previousExchange = null;
     let isSending = false;
 
     function appendMessage(text, sender, imageUrl, sources, updatedAt, isLive) {
         const msgDiv = document.createElement('div');
         msgDiv.className = `message ${sender}`;
         const sourceNumbers = new Set(Array.isArray(sources) ? sources.map(source => Number(source.number)) : []);
-        msgDiv.textContent = sender === 'bot'
+        const displayText = sender === 'bot'
             ? text.replace(/[ \t]*\[(\d+)\]/g, (marker, number) => sourceNumbers.has(Number(number)) ? '' : marker).trim()
             : text;
+        msgDiv.textContent = displayText;
         if (imageUrl && imageUrl.startsWith('https://image.pollinations.ai/prompt/')) {
             const img = document.createElement('img');
             img.src = imageUrl;
@@ -98,6 +100,7 @@
         }
         chatMessages.appendChild(msgDiv);
         chatMessages.scrollTop = chatMessages.scrollHeight;
+        return displayText;
     }
 
     function showTypingIndicator() {
@@ -130,12 +133,19 @@
             const response = await fetch(window.jeilApi('/chat'), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ message: message, neis_context: pendingNeis })
+                body: JSON.stringify({ message, neis_context: pendingNeis, previous_exchange: previousExchange })
             });
             const data = await response.json();
             pendingNeis = data.pending_neis || null;
             removeTypingIndicator();
-            appendMessage(data.reply || "어, 어라라?! 답변을 가져오지 못했어요오…! 다시 한 번 톡 보내주세요 🎀", 'bot', data.image_url, data.sources, data.live_fetched_at || data.knowledge_updated_at, Boolean(data.live_fetched_at));
+            const reply = typeof data.reply === 'string' ? data.reply.trim() : '';
+            const displayText = appendMessage(reply || "어, 어라라?! 답변을 가져오지 못했어요오…! 다시 한 번 톡 보내주세요 🎀", 'bot', data.image_url, data.sources, data.live_fetched_at || data.knowledge_updated_at, Boolean(data.live_fetched_at));
+            if (response.ok && reply && displayText) {
+                previousExchange = {
+                    question: Array.from(message).slice(0, 400).join(''),
+                    reply: Array.from(displayText).slice(0, 800).join('')
+                };
+            }
         } catch (error) {
             removeTypingIndicator();
             appendMessage("에에엣, 서버 연결이 삐끗했어요오…! 쪼끔 뒤에 다시 톡 보내주세요 🎀", 'bot');
